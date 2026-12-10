@@ -247,6 +247,7 @@ private fun Home(autoRun: String? = null) {
                         else -> R.drawable.ic_spark
                     }
                     acts.add(Act(icon, ev))
+                    scope.launch { thumb = agent.capture() }
                 }
                 if (reply.isNotBlank()) {
                     if (toFeed) {
@@ -323,18 +324,36 @@ private fun Home(autoRun: String? = null) {
     }
 
     LaunchedEffect(chat.size, acts.size) {
-        runCatching { listState.animateScrollToItem((chat.size - 1).coerceAtLeast(0)) }
+        kotlinx.coroutines.delay(450)
+        runCatching {
+            val total = listState.layoutInfo.totalItemsCount
+            if (total > 0) listState.animateScrollToItem(total - 1)
+        }
+    }
+
+    val activity = ctx as? android.app.Activity
+    LaunchedEffect(screen, agent.lastUrl) {
+        if (screen == 2 && activity != null) {
+            while (true) {
+                kotlinx.coroutines.delay(1500)
+                val b = agent.captureWindow(activity)
+                if (b != null) thumb = b
+            }
+        }
     }
 
     Box(Modifier.fillMaxSize()) {
-        Aurora()
 
+        // WebView dasar: tetap dirender (alpha 1) supaya bisa ditangkap jadi pratinjau.
+        // Chatbox menutupinya dengan latar opak + aurora di dalamnya.
         AndroidView(
             factory = { c -> WebView(c).apply { setBackgroundColor(0xFF050507.toInt()); agent.attach(this) } },
-            modifier = Modifier.fillMaxSize().alpha(if (screen == 2) 1f else 0f)
+            modifier = Modifier.fillMaxSize()
         )
 
-        Column(Modifier.fillMaxSize().imePadding()) {
+        if (screen != 2) Box(Modifier.fillMaxSize().background(Ink)) {
+            Aurora()
+            Column(Modifier.fillMaxSize().imePadding()) {
 
             // ---------------- header ----------------
             Row(
@@ -398,7 +417,7 @@ private fun Home(autoRun: String? = null) {
                         onReset = { agent.reset(); chat.clear(); acts.clear(); status = "" }
                     )
                     tab == 0 -> ChatTab(
-                        chat, acts, thumb, human, agent.pendingAction, agent.lastUrl, agent.human.get(),
+                        chat, acts, thumb, human, agent.pendingAction, agent.lastUrl, agent.lastTitle, agent.human.get(),
                         listState, busy,
                         onOpenBrowser = { screen = 2 },
                         onTakeOver = { screen = 2; human = true; agent.human.set(true) },
@@ -531,6 +550,17 @@ private fun Home(autoRun: String? = null) {
                 NavItem(R.drawable.ic_target, "Goals", tab == 3 && screen == 0) { tab = 3; screen = 0 }
                 NavItem(R.drawable.ic_book, "Library", tab == 4 && screen == 0) { tab = 4; screen = 0 }
             }
+            }
+        }
+
+        if (screen == 2) {
+            Box(Modifier.fillMaxWidth().align(Alignment.TopCenter)) {
+                BrowserScreen(
+                    agent.lastUrl, human,
+                    { human = !human; agent.human.set(human) },
+                    { scope.launch { thumb = agent.capture(); screen = 0 } }
+                )
+            }
         }
     }
 }
@@ -565,7 +595,8 @@ private fun Pill(label: String, primary: Boolean, onClick: () -> Unit) {
 @Composable
 private fun ChatTab(
     chat: List<Msg>, acts: List<Act>, thumb: Bitmap?, human: Boolean, pending: String?,
-    lastUrl: String, agentHuman: Boolean, listState: androidx.compose.foundation.lazy.LazyListState,
+    lastUrl: String, lastTitle: String, agentHuman: Boolean,
+    listState: androidx.compose.foundation.lazy.LazyListState,
     busy: Boolean, onOpenBrowser: () -> Unit, onTakeOver: () -> Unit, onUse: (String) -> Unit
 ) {
     LazyColumn(
@@ -636,13 +667,13 @@ private fun ChatTab(
             }
         }
         if (lastUrl.isNotBlank()) item {
-            BrowserCard(lastUrl, thumb, human, onOpenBrowser, onTakeOver)
+            BrowserCard(lastUrl, lastTitle, thumb, human, onOpenBrowser, onTakeOver)
         }
     }
 }
 
 @Composable
-private fun BrowserCard(url: String, thumb: Bitmap?, human: Boolean, onOpen: () -> Unit, onTake: () -> Unit) {
+private fun BrowserCard(url: String, title: String, thumb: Bitmap?, human: Boolean, onOpen: () -> Unit, onTake: () -> Unit) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Charcoal2)
             .border(1.dp, Line, RoundedCornerShape(24.dp)).padding(12.dp)
@@ -667,21 +698,29 @@ private fun BrowserCard(url: String, thumb: Bitmap?, human: Boolean, onOpen: () 
         if (thumb != null) Image(
             thumb.asImageBitmap(), null,
             contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-            modifier = Modifier.fillMaxWidth().padding(top = 9.dp).height(132.dp)
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(104.dp)
                 .clip(RoundedCornerShape(14.dp))
         ) else Box(
-            Modifier.fillMaxWidth().padding(top = 9.dp).height(96.dp)
+            Modifier.fillMaxWidth().padding(top = 8.dp).height(62.dp)
                 .clip(RoundedCornerShape(14.dp)).background(Color(0xFF111116)),
             contentAlignment = Alignment.Center
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.padding(horizontal = 14.dp)
+            ) {
                 Image(
                     painterResource(R.drawable.ic_globe), null,
-                    colorFilter = ColorFilter.tint(Color(0xFF3B3B46)), modifier = Modifier.size(20.dp)
+                    colorFilter = ColorFilter.tint(Color(0xFF3B3B46)), modifier = Modifier.size(18.dp)
                 )
                 Text(
-                    "buka browser untuk melihat layar agen",
-                    fontSize = 8.5.sp, color = Color(0xFF6A6A76), modifier = Modifier.padding(top = 5.dp)
+                    title.ifBlank { "belum ada judul halaman" },
+                    fontSize = 9.5.sp, color = Color(0xFF8A8A96), maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 5.dp)
+                )
+                Text(
+                    "buka layar penuh untuk melihat agen bekerja",
+                    fontSize = 8.sp, color = Color(0xFF5E5E6A), modifier = Modifier.padding(top = 2.dp)
                 )
             }
         }
@@ -702,8 +741,8 @@ private fun BrowserScreen(url: String, human: Boolean, onToggle: () -> Unit, onB
         Modifier.fillMaxWidth().background(Color(0xF00A0A0E)).padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Image(painterResource(R.drawable.ic_close), null, colorFilter = ColorFilter.tint(Color.White),
-            modifier = Modifier.size(16.dp).clickable { onBack() })
+        Image(painterResource(R.drawable.ic_close), contentDescription = "tutup browser",
+            colorFilter = ColorFilter.tint(Color.White), modifier = Modifier.size(16.dp).clickable { onBack() })
         Spacer(Modifier.width(10.dp))
         Text(url.ifBlank { "belum ada halaman" }, fontSize = 9.sp, color = Dim, maxLines = 1,
             overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))

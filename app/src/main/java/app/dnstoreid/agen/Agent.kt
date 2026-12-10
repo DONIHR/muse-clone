@@ -53,6 +53,10 @@ class Agent {
     var lastUrl: String = ""
         private set
 
+    /** Judul halaman terakhir, dipakai sebagai pratinjau teks di kartu Browser. */
+    var lastTitle: String = ""
+        private set
+
     fun decide(ok: Boolean) {
         pendingAction = null
         approvalDeferred?.complete(ok)
@@ -81,6 +85,10 @@ class Agent {
         w.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 lastUrl = url ?: view?.url ?: lastUrl
+                view?.evaluateJavascript("document.title") { r ->
+                    val t = r?.trim('"')
+                    if (!t.isNullOrBlank() && t != "null") lastTitle = t.take(80)
+                }
                 if (!loaded.isCompleted) loaded.complete(Unit)
             }
         }
@@ -119,22 +127,62 @@ class Agent {
         val w = web ?: return@withContext null
         if (w.width <= 0 || w.height <= 0) return@withContext null
         runCatching {
-            // Chromium menggambar ke surface sendiri; untuk mendapat piksel, paksa
-            // layer software sesaat lalu kembalikan. Tanpa ini hasilnya hitam total.
-            val prev = w.layerType
-            w.setLayerType(WebView.LAYER_TYPE_SOFTWARE, null)
-            kotlinx.coroutines.delay(320)
             val full = Bitmap.createBitmap(w.width, w.height, Bitmap.Config.ARGB_8888)
             w.draw(Canvas(full))
-            w.setLayerType(prev, null)
-            // potong bagian atas halaman supaya kartu tidak jadi gepeng/tinggi
-            val targetW = 640
-            val ratio = 0.62f
-            val cropH = (w.height * ratio).toInt().coerceAtMost(w.height)
-            val cropped = Bitmap.createBitmap(full, 0, 0, w.width, cropH)
-            full.recycle()
-            Bitmap.createScaledBitmap(cropped, targetW, (cropH * targetW / w.width).coerceAtLeast(1), true)
+            if (isBlank(full)) {
+                full.recycle()
+                return@withContext null
+            }
+            cropTop(full, w.width)
         }.getOrNull()
+    }
+
+    /** Tangkap piksel jendela (dipakai saat WebView benar-benar tampil di layar). */
+    suspend fun captureWindow(activity: android.app.Activity): Bitmap? =
+        withContext(Dispatchers.Main) {
+            val w = web ?: return@withContext null
+            if (w.width <= 0 || w.height <= 0) return@withContext null
+            suspendCancellableCoroutine { cont ->
+                val bmp = Bitmap.createBitmap(w.width, w.height, Bitmap.Config.ARGB_8888)
+                val loc = IntArray(2)
+                w.getLocationInWindow(loc)
+                val src = android.graphics.Rect(loc[0], loc[1], loc[0] + w.width, loc[1] + w.height)
+                runCatching {
+                    android.view.PixelCopy.request(
+                        activity.window, src, bmp,
+                        { r ->
+                            if (cont.isActive) {
+                                cont.resume(if (r == android.view.PixelCopy.SUCCESS && !isBlank(bmp)) cropTop(bmp, w.width) else null)
+                            }
+                        },
+                        android.os.Handler(android.os.Looper.getMainLooper())
+                    )
+                }.onFailure { if (cont.isActive) cont.resume(null) }
+            }
+        }
+
+    private fun isBlank(b: Bitmap): Boolean {
+        var dark = 0
+        var samples = 0
+        var x = 0
+        while (x < b.width) {
+            var y = 0
+            while (y < b.height) {
+                val c = b.getPixel(x, y)
+                if ((c and 0xFFFFFF) < 0x101010) dark++
+                samples++
+                y += (b.height / 12).coerceAtLeast(1)
+            }
+            x += (b.width / 12).coerceAtLeast(1)
+        }
+        return samples == 0 || dark * 100 / samples > 92
+    }
+
+    private fun cropTop(full: Bitmap, w: Int): Bitmap {
+        val cropH = (full.height * 0.62f).toInt().coerceIn(1, full.height)
+        val cropped = Bitmap.createBitmap(full, 0, 0, w, cropH)
+        full.recycle()
+        return Bitmap.createScaledBitmap(cropped, 640, (cropH * 640 / w).coerceAtLeast(1), true)
     }
 
     // ---------- tool ----------
