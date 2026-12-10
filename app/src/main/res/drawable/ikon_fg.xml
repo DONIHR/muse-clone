@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- huruf M: dua kaki + lembah, ujung membulat -->
+    <path
+        android:pathData="M34,74 L34,38 L54,58 L74,38 L74,74"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="8.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000" />
+
+    <!-- simpul agent di ujung kanan atas -->
+    <path android:pathData="M74,30a5,5 0 1,0 0.1,0z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="69"
+                android:startY="25"
+                android:endX="79"
+                android:endY="35">
+                <item android:offset="0" android:color="#FF54E0A0" />
+                <item android:offset="1" android:color="#FF3BB8F5" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- orbit tipis -->
+    <path
+        android:pathData="M36,72a22,14 0 1,0 40,0a22,14 0 1,0 -40,0z"
+        android:strokeColor="#5554E0A0"
+        android:strokeWidth="1.8"
+        android:fillColor="#00000000" />
+</vector>

@@ -1,0 +1,6 @@
+build/
+.gradle/
+local.properties
+*.apk
+*.png
+!app/src/main/res/**/*.png
