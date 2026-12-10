@@ -40,8 +40,23 @@ TAPI: model dari provider sendiri (base URL + API key), semua dijalankan di HP
       konsentris (T.inner), grid 8dp (margin 16, gap 12, card pad 16), spring
       MediumBouncy+StiffnessLow + tekan 0.96f + haptic, shimmer skeleton, waveform
       progress, nav kapsul melayang (label melebar saat aktif), banner dalam alur.
-- [x] Edge-to-edge (bar sistem transparan + inset status bar).
-- [x] Uji emulator: chat + kartu Browser + Setelan ter-render, tanpa crash.
+- [x] Struktur asli dibaca dari kode APK (bukan screenshot): lihat `MUSE-STRUKTUR.md`.
+      7 dex → `dexdump` (78.559 kelas, 290 navigation key) + 491.720 baris resource.
+      Hasil: navigasi Muse = **drawer kiri** dengan bagian TAB (Obrolan utama, Kabar, Ide,
+      Sasaran, Galeri) + LAINNYA (Konektor, Buat ruang) + kolom Cari di bawah.
+      Kelas layar asli: `header/view/HatchTabScreenKt`, `feed/view/FeedTabScreenKt`,
+      `ideas/view/HatchIdeasTabScreenKt`, `library/view/HatchGoalsTabScreenKt`,
+      `library/view/HatchLibraryTabScreenKt` (ARTIFACTS_TAB_INDEX = Galeri),
+      `pairs/ConnectionsTabScreenKt`.
+- [x] APK v4: drawer sesuai Muse + label Indonesia asli + ikon Material Symbols asli
+      (diunduh dari google/material-design-icons, 20 ikon → `ic_ms_*.xml`), 7 tujuan
+      (Obrolan utama/Kabar/Ide/Sasaran/Galeri/Konektor/Cari), floating nav 5 TAB
+      (panduan bab 1.3), semua layar berisi (Kabar: kartu arahan + postingan; Ide: baris
+      swipe/chevron; Sasaran: bagian SASARAN/SELESAI + progres; Galeri: grid 2 kolom;
+      Konektor: baris koneksi + ruang; Cari: filter lintas data).
+- [x] Uji emulator ulang (emulator mati → dijalankan TCG lagi; stub provider yang macet
+      dimatikan lalu dijalankan ulang): drawer muncul benar, agen menyelesaikan tugas,
+      kartu Browser + Ambil alih tampil, kelima ikon nav terlihat, tanpa crash.
 - [ ] Uji jalan di emulator (system-image android-29 tersedia; TANPA KVM → pakai
       `scripts/emu_test.sh`, TCG lambat). Hasil: shot_agen.png
 - [ ] Uji sungguhan dengan provider user (butuh base URL + key)

@@ -347,50 +347,43 @@ fun StatusDot(color: Color, pulse: Boolean) {
     }
 }
 
-/** Floating bar kapsul, terpisah dari tepi bawah (bab 1.3) + bentuk melebar saat aktif. */
+/** Floating bar kapsul (panduan bab 1.3) berisi 5 tujuan TAB milik Muse. */
 @Composable
-fun FloatingNav(tab: Int, enabled: Boolean, onPick: (Int) -> Unit) {
-    val icons = listOf(
-        R.drawable.ic_spark to "Chat",
-        R.drawable.ic_log to "Feed",
-        R.drawable.ic_idea to "Ideas",
-        R.drawable.ic_target to "Goals",
-        R.drawable.ic_book to "Library"
-    )
+fun FloatingNav(current: Dest, onPick: (Dest) -> Unit) {
     val shape = RoundedCornerShape(28.dp)
     Row(
         Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = T.edge, vertical = 10.dp)
+            .padding(horizontal = 8.dp, vertical = 10.dp)
             .shadow(18.dp, shape, ambientColor = Color(0x66000000), spotColor = T.scrim)
             .clip(shape)
             .background(Brush.verticalGradient(listOf(Color(0xE626324A), Color(0xE616203A))))
             .border(1.dp, Color(0x40FFFFFF), shape)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .padding(horizontal = 4.dp, vertical = 5.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        icons.forEachIndexed { i, (icon, label) ->
-            val active = tab == i && enabled
+        TAB_SECTION.forEach { d ->
+            val active = d == current
             val extra by animateDpAsState(if (active) 26.dp else 0.dp, spring(), label = "wide")
             val a by animateFloatAsState(if (active) 1f else 0f, tween(200), label = "nav")
-            Pressable(onClick = { onPick(i) }, radius = 24.dp, minSize = 48.dp) {
+            Pressable(onClick = { onPick(d) }, radius = 24.dp, minSize = 48.dp) {
                 Row(
                     Modifier
                         .clip(RoundedCornerShape(24.dp))
                         .background(if (active) T.accentSoft else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                        .padding(horizontal = 9.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Image(
-                        painterResource(icon), label,
+                        painterResource(d.icon), d.label,
                         colorFilter = ColorFilter.tint(if (active) T.text else T.text3),
-                        modifier = Modifier.size(22.dp).scale(1f + 0.1f * a)
+                        modifier = Modifier.size(23.dp).scale(1f + 0.1f * a)
                     )
                     if (extra > 0.dp) {
                         Spacer(Modifier.width(extra))
-                        Text(label, fontSize = T.meta, fontWeight = FontWeight.SemiBold, color = T.text)
+                        Text(d.label, fontSize = T.meta, fontWeight = FontWeight.SemiBold, color = T.text)
                     }
                 }
             }

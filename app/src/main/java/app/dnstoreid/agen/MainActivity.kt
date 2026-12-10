@@ -12,25 +12,21 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -38,7 +34,9 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -64,10 +62,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -97,8 +92,11 @@ data class Idea(val title: String, val body: String)
 data class Goal(val title: String, val done: Boolean)
 data class Bullet(val prompt: String, val text: String, val at: Long)
 data class Artifact(val icon: Int, val title: String, val body: String, val at: Long)
+data class Connection(val name: String, val handle: String, val connected: Boolean)
+data class Space(val name: String)
 
-private val IDEAS = listOf(
+/** Ide awal (Muse: Ide dikirim server; di sini seed lokal yang bisa langsung dipakai). */
+private val SEED_IDEAS = listOf(
     Idea("Cek harga & bandingkan", "Buka satu toko, catat harga produk, bandingkan dengan toko lain."),
     Idea("Kerjakan tugas like/follow", "Buka pr.social, masuk, lalu kerjakan tugas yang tersedia."),
     Idea("Isi formulir pendaftaran", "Buka halaman formulir, isi kolomnya, lalu kirim."),
@@ -110,7 +108,6 @@ private val IDEAS = listOf(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // edge-to-edge penuh (bab 1.5): bar sistem transparan, konten mengalir ke tepi
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility = (android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE
             or android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
@@ -128,8 +125,7 @@ class MainActivity : ComponentActivity() {
             i.getStringExtra("model")?.let { e.putString("model", it) }
             e.apply()
         }
-        val autoRun = intent?.getStringExtra("run")
-        setContent { Shell(autoRun) }
+        setContent { Shell(intent?.getStringExtra("run")) }
     }
 }
 
@@ -137,8 +133,8 @@ class MainActivity : ComponentActivity() {
 fun Shell(autoRun: String? = null) {
     MaterialTheme(
         colorScheme = darkColorScheme(
-            primary = T.violet, secondary = T.cyan, background = T.ink, surface = T.bgMid,
-            onPrimary = Color(0xFF0B0716), onBackground = T.text, onSurface = T.text
+            primary = T.acc1, secondary = T.acc2, background = T.ink, surface = T.bgMid,
+            onPrimary = T.onAcc, onBackground = T.text, onSurface = T.text
         )
     ) { Home(autoRun) }
 }
@@ -148,8 +144,11 @@ private fun Home(autoRun: String? = null) {
     val ctx = LocalContext.current
     val prefs = remember { ctx.getSharedPreferences("agen", 0) }
 
-    var screen by remember { mutableStateOf(0) }   // 0 isi tab, 1 setelan, 2 browser
-    var tab by remember { mutableStateOf(0) }
+    var screen by remember { mutableStateOf(0) }        // 0 isi, 1 setelan, 2 browser
+    var dest by remember { mutableStateOf(Dest.CHAT) }
+    var drawer by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    var spaceDialog by remember { mutableStateOf(false) }
     var base by remember { mutableStateOf(prefs.getString("base", "").orEmpty()) }
     var key by remember { mutableStateOf(prefs.getString("key", "").orEmpty()) }
     var model by remember { mutableStateOf(prefs.getString("model", "").orEmpty()) }
@@ -167,6 +166,8 @@ private fun Home(autoRun: String? = null) {
     val bullets = remember { mutableStateListOf<Bullet>() }
     val goals = remember { mutableStateListOf<Goal>() }
     val lib = remember { mutableStateListOf<Artifact>() }
+    val conns = remember { mutableStateListOf<Connection>() }
+    val spaces = remember { mutableStateListOf<Space>() }
 
     val agent = remember { Agent() }
     val scope = rememberCoroutineScope()
@@ -177,8 +178,11 @@ private fun Home(autoRun: String? = null) {
         val b = JSONArray(); bullets.forEach { b.put(JSONObject().put("p", it.prompt).put("t", it.text).put("a", it.at)) }
         val g = JSONArray(); goals.forEach { g.put(JSONObject().put("t", it.title).put("d", it.done)) }
         val l = JSONArray(); lib.forEach { l.put(JSONObject().put("i", it.icon).put("t", it.title).put("b", it.body).put("a", it.at)) }
+        val c = JSONArray(); conns.forEach { c.put(JSONObject().put("n", it.name).put("h", it.handle).put("c", it.connected)) }
+        val s = JSONArray(); spaces.forEach { s.put(JSONObject().put("n", it.name)) }
         prefs.edit().putString("bullets", b.toString()).putString("goals", g.toString())
-            .putString("lib", l.toString()).putString("feedPrompt", feedPrompt).apply()
+            .putString("lib", l.toString()).putString("conns", c.toString())
+            .putString("spaces", s.toString()).putString("feedPrompt", feedPrompt).apply()
     }
 
     fun save() {
@@ -213,10 +217,10 @@ private fun Home(autoRun: String? = null) {
         agent.closeDanglingCalls()
         busy = false
         banner = "tugas dihentikan"
-        acts.add(Act(R.drawable.ic_close, "tugas dihentikan"))
+        acts.add(Act(R.drawable.ic_ms_close, "tugas dihentikan"))
     }
 
-    fun run(instruction: String, toFeed: Boolean) {
+    fun run(instruction: String, toKabar: Boolean) {
         if (instruction.isBlank() || busy) return
         if (model.isBlank()) {
             banner = "pilih model dulu"
@@ -233,22 +237,22 @@ private fun Home(autoRun: String? = null) {
                         ev.contains("membuka") -> R.drawable.ic_globe
                         ev.startsWith("click") -> R.drawable.ic_cursor
                         ev.startsWith("type_text") -> R.drawable.ic_keyboard
-                        else -> R.drawable.ic_spark
+                        else -> R.drawable.ic_ms_auto_awesome
                     }
                     acts.add(Act(icon, ev))
                     scope.launch { thumb = agent.capture() }
                 }
                 if (reply.isNotBlank()) {
-                    if (toFeed) {
+                    if (toKabar) {
                         bullets.add(0, Bullet(feedPrompt.ifBlank { instruction.take(40) }, reply, System.currentTimeMillis()))
-                        tab = 1
-                        banner = "ringkasan baru masuk Feed"
+                        dest = Dest.KABAR
+                        banner = "postingan Kabar baru"
                     } else {
                         chat.add(Msg("assistant", reply))
                         lib.add(
                             0,
                             Artifact(
-                                R.drawable.ic_book,
+                                R.drawable.ic_ms_auto_awesome,
                                 reply.lineSequence().firstOrNull()?.take(46)?.ifBlank { "hasil agen" } ?: "hasil agen",
                                 reply, System.currentTimeMillis()
                             )
@@ -301,6 +305,17 @@ private fun Home(autoRun: String? = null) {
                 lib.add(Artifact(o.optInt("i"), o.optString("t"), o.optString("b"), o.optLong("a")))
             }
         }
+        runCatching {
+            val c = JSONArray(prefs.getString("conns", "[]"))
+            for (i in 0 until c.length()) {
+                val o = c.getJSONObject(i)
+                conns.add(Connection(o.optString("n"), o.optString("h"), o.optBoolean("c")))
+            }
+        }
+        runCatching {
+            val s = JSONArray(prefs.getString("spaces", "[]"))
+            for (i in 0 until s.length()) spaces.add(Space(s.getJSONObject(i).optString("n")))
+        }
         if (base.isNotBlank() && key.isNotBlank()) loadModels()
     }
 
@@ -320,13 +335,13 @@ private fun Home(autoRun: String? = null) {
         }
     }
 
-    // banner melayang sembuh sendiri
     LaunchedEffect(banner) {
         if (banner != null) {
             delay(if (busy) 2400 else 4000)
             if (!busy && banner != null && banner != "agen bekerja…") banner = null
         }
     }
+
     val activity = ctx as? android.app.Activity
     LaunchedEffect(screen, agent.lastUrl) {
         if (screen == 2 && activity != null) {
@@ -347,31 +362,31 @@ private fun Home(autoRun: String? = null) {
         if (screen != 2) Box(Modifier.fillMaxSize().background(T.ink)) {
             MeshGradient()
             Column(Modifier.fillMaxSize().imePadding().windowInsetsPadding(WindowInsets.statusBars)) {
-
                 Header(
                     model = model,
                     human = human,
                     busy = busy,
+                    onMenu = { drawer = true },
                     onModel = { screen = 1 }
                 )
 
-                    AnimatedVisibility(
-                        visible = banner != null,
-                        enter = slideInVertically { -it / 2 } + fadeIn() + expandVertically(),
-                        exit = fadeOut() + shrinkVertically()
-                    ) {
-                        if (banner != null) Box(Modifier.padding(horizontal = T.edge, vertical = 4.dp)) {
-                            FloatingBanner(
-                                banner.orEmpty(),
-                                accent = when {
-                                    banner!!.startsWith("galat") || banner!!.startsWith("gagal") -> T.danger
-                                    banner!!.contains("dihentikan") -> T.amber
-                                    busy -> T.cyan
-                                    else -> T.mint
-                                }
-                            ) { banner = null }
-                        }
+                AnimatedVisibility(
+                    visible = banner != null,
+                    enter = slideInVertically { -it / 2 } + fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically()
+                ) {
+                    if (banner != null) Box(Modifier.padding(horizontal = T.edge, vertical = 4.dp)) {
+                        FloatingBanner(
+                            banner.orEmpty(),
+                            accent = when {
+                                banner!!.startsWith("galat") || banner!!.startsWith("gagal") -> T.err
+                                banner!!.contains("dihentikan") -> T.warn
+                                busy -> T.acc3
+                                else -> T.ok
+                            }
+                        ) { banner = null }
                     }
+                }
 
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     when {
@@ -383,21 +398,21 @@ private fun Home(autoRun: String? = null) {
                             onBack = { screen = 0; save() },
                             onReset = { agent.reset(); chat.clear(); acts.clear(); banner = "percakapan baru" }
                         )
-                        tab == 0 -> ChatTab(
+                        dest == Dest.CHAT -> ChatTab(
                             chat, acts, thumb, human, agent.pendingAction, agent.lastUrl, agent.lastTitle,
                             listState, busy,
                             onOpenBrowser = { screen = 2 },
                             onTakeOver = { screen = 2; human = true; agent.human.set(true) },
-                            onUse = { input = it; tab = 0 },
+                            onUse = { input = it; dest = Dest.CHAT },
                             onApprove = { agent.decide(true) },
                             onReject = { agent.decide(false) }
                         )
-                        tab == 1 -> FeedTab(
-                            bullets, feedPrompt,
+                        dest == Dest.KABAR -> KabarTab(
+                            bullets, feedPrompt, busy,
                             onPrompt = { feedPrompt = it; prefs.edit().putString("feedPrompt", it).apply() },
                             onGenerate = {
                                 run(
-                                    "Buat ringkasan terjadwal. Arahan pengguna: " +
+                                    "Buat postingan Kabar. Arahan pengguna: " +
                                         (feedPrompt.ifBlank { "ringkas berita terbaru di satu portal berita" }) +
                                         ". Buka halaman yang perlu, baca, lalu tulis ringkasan singkat dalam bahasa Indonesia.",
                                     true
@@ -405,46 +420,43 @@ private fun Home(autoRun: String? = null) {
                             },
                             onDelete = { i -> bullets.removeAt(i); persist() }
                         )
-                        tab == 2 -> IdeasTab(IDEAS) { text ->
-                            input = text
-                            tab = 0
-                        }
-                        tab == 3 -> GoalsTab(
-                            goals, input,
-                            onDraft = { input = it },
-                            onAdd = {
-                                if (input.isNotBlank()) {
-                                    goals.add(Goal(input.trim(), false))
-                                    input = ""
-                                    persist()
-                                }
-                            },
+                        dest == Dest.IDE -> IdeTab(SEED_IDEAS) { text -> input = text; dest = Dest.CHAT }
+                        dest == Dest.SASARAN -> SasaranTab(
+                            goals,
+                            onAdd = { t -> goals.add(Goal(t, false)); persist() },
                             onToggle = { i -> goals[i] = goals[i].copy(done = !goals[i].done); persist() },
                             onDelete = { i -> goals.removeAt(i); persist() }
                         )
-                        else -> LibraryTab(
+                        dest == Dest.GALERI -> GaleriTab(
                             lib,
                             onDelete = { i -> lib.removeAt(i); persist() },
-                            onOpen = { a -> chat.add(Msg("assistant", a.body)); tab = 0 }
+                            onOpen = { a -> chat.add(Msg("assistant", a.body)); dest = Dest.CHAT }
                         )
+                        dest == Dest.KONEKTOR -> KonektorTab(
+                            conns, spaces,
+                            onToggle = { i -> conns[i] = conns[i].copy(connected = !conns[i].connected); persist() },
+                            onAdd = { n, h -> conns.add(Connection(n, h, false)); persist() },
+                            onDelete = { i -> conns.removeAt(i); persist() }
+                        )
+                        else -> CariTab(query, chat, goals, lib, bullets) { d -> dest = d }
                     }
                 }
 
-                if (screen == 0 && tab == 0) {
+                if (dest == Dest.CHAT && screen == 0) {
                     agent.pendingAction?.let { pending ->
-                        Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
-                            GlassPanel(Modifier.fillMaxWidth(), radius = 18.dp, glow = T.amber.copy(alpha = 0.5f)) {
+                        Row(Modifier.padding(horizontal = T.edge, vertical = 4.dp)) {
+                            GlassPanel(Modifier.fillMaxWidth(), radius = 20.dp, glow = T.warn.copy(alpha = 0.5f)) {
                                 Row(
-                                    Modifier.padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                                    Modifier.padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Image(
-                                        painterResource(R.drawable.ic_alert), null,
-                                        colorFilter = ColorFilter.tint(T.amber), modifier = Modifier.size(16.dp)
+                                        painterResource(R.drawable.ic_ms_warning), null,
+                                        colorFilter = ColorFilter.tint(T.warn), modifier = Modifier.size(17.dp)
                                     )
-                                    Spacer(Modifier.width(9.dp))
+                                    Spacer(Modifier.width(10.dp))
                                     Column(Modifier.weight(1f)) {
-                                        Text("minta izin", fontSize = T.meta, color = T.amber)
+                                        Text("minta izin", fontSize = T.meta, color = T.warn)
                                         Text(pending, fontSize = T.body, color = T.text, maxLines = 2)
                                     }
                                     PillBtn("Setujui", true) { agent.decide(true) }
@@ -454,7 +466,6 @@ private fun Home(autoRun: String? = null) {
                             }
                         }
                     }
-
                 }
 
                 Spacer(Modifier.height(8.dp))
@@ -464,7 +475,7 @@ private fun Home(autoRun: String? = null) {
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                     .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC0A0F1E))))
             ) {
-                if (screen == 0 && tab == 0) {
+                if (dest == Dest.CHAT && screen == 0) {
                     Composer(
                         input = input,
                         onInput = { input = it },
@@ -480,10 +491,34 @@ private fun Home(autoRun: String? = null) {
                         }
                     )
                 }
-                FloatingNav(tab, screen == 0) { i -> tab = i; screen = 0 }
+                if (screen == 0 || dest in TAB_SECTION) {
+                    FloatingNav(if (screen == 1) Dest.CHAT else dest) { d ->
+                        dest = d
+                        screen = 0
+                    }
+                }
             }
 
-            // banner melayang di atas, tema gelap (bukan toast sistem)
+            SidePanel(
+                open = drawer,
+                current = dest,
+                query = query,
+                onQuery = { query = it },
+                onPick = { d -> dest = d; screen = 0; drawer = false },
+                onCreateSpace = { drawer = false; spaceDialog = true },
+                onClose = { drawer = false }
+            )
+
+            if (spaceDialog) CreateSpaceDialog(
+                onCreate = { name ->
+                    spaces.add(Space(name))
+                    persist()
+                    spaceDialog = false
+                    dest = Dest.KONEKTOR
+                    banner = "ruang \"$name\" dibuat"
+                },
+                onDismiss = { spaceDialog = false }
+            )
         }
 
         if (screen == 2) {
@@ -499,25 +534,26 @@ private fun Home(autoRun: String? = null) {
 }
 
 @Composable
-private fun Header(model: String, human: Boolean, busy: Boolean, onModel: () -> Unit) {
+private fun Header(model: String, human: Boolean, busy: Boolean, onMenu: () -> Unit, onModel: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(start = T.edge, end = 8.dp, top = 12.dp, bottom = 10.dp),
+        Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 10.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        IconTap(R.drawable.ic_ms_menu, "buka panel", T.text, 22.dp, onMenu)
         Box(
-            Modifier.size(38.dp).clip(RoundedCornerShape(13.dp)).background(T.accent),
+            Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(T.accent),
             contentAlignment = Alignment.Center
         ) {
             Image(
-                painterResource(R.drawable.ic_spark), null,
-                colorFilter = ColorFilter.tint(Color(0xFF0B0716)), modifier = Modifier.size(21.dp)
+                painterResource(R.drawable.ic_ms_auto_awesome), null,
+                colorFilter = ColorFilter.tint(T.onAcc), modifier = Modifier.size(20.dp)
             )
         }
-        Spacer(Modifier.width(11.dp))
+        Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text("MusesAI", fontSize = T.title, fontWeight = FontWeight.Bold, color = T.text)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (busy) Waveform() else StatusDot(if (human) T.amber else T.mint, false)
+                if (busy) Waveform() else StatusDot(if (human) T.warn else T.ok, false)
                 Spacer(Modifier.width(7.dp))
                 Text(
                     if (human) "kamu yang pegang kendali" else if (busy) "bekerja…" else "siap",
@@ -529,19 +565,19 @@ private fun Header(model: String, human: Boolean, busy: Boolean, onModel: () -> 
             Row(
                 Modifier
                     .clip(RoundedCornerShape(22.dp))
-                    .background(Brush.verticalGradient(listOf(T.glassHi, T.glassLo)))
-                    .border(1.dp, T.lineHi, RoundedCornerShape(22.dp))
+                    .background(Brush.verticalGradient(listOf(T.hairline, T.hairlineSoft)))
+                    .border(1.dp, T.hairline, RoundedCornerShape(22.dp))
                     .padding(horizontal = 11.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     model.ifBlank { "pilih model" }, fontSize = T.meta, color = T.text, maxLines = 1,
-                    modifier = Modifier.width(86.dp), overflow = TextOverflow.Ellipsis
+                    modifier = Modifier.width(84.dp), overflow = TextOverflow.Ellipsis
                 )
                 Spacer(Modifier.width(6.dp))
                 Image(
-                    painterResource(R.drawable.ic_sliders), null,
-                    colorFilter = ColorFilter.tint(T.cyan), modifier = Modifier.size(13.dp)
+                    painterResource(R.drawable.ic_ms_settings), null,
+                    colorFilter = ColorFilter.tint(T.acc3), modifier = Modifier.size(14.dp)
                 )
             }
         }
@@ -558,43 +594,42 @@ private fun Composer(
     onMic: () -> Unit
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(start = T.edge, end = T.edge, top = 4.dp, bottom = 10.dp),
+        Modifier.fillMaxWidth().padding(start = T.edge, end = T.edge, top = 4.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(
-            Modifier.weight(1f).clip(RoundedCornerShape(26.dp))
-                .background(Brush.verticalGradient(listOf(T.glassHi, T.glassLo)))
-                .border(1.dp, T.lineHi, RoundedCornerShape(26.dp))
-                .padding(start = 6.dp, end = 4.dp),
+            Modifier.weight(1f).clip(RoundedCornerShape(28.dp))
+                .background(Brush.verticalGradient(listOf(T.hairline, T.hairlineSoft)))
+                .border(1.dp, T.hairline, RoundedCornerShape(28.dp))
+                .padding(start = 4.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconTap(R.drawable.ic_plus, "lampiran", T.text3, 16.dp) { }
+            IconTap(R.drawable.ic_ms_add, "tambah lampiran", T.text3, 18.dp) { }
             TextField(
                 value = input, onValueChange = onInput,
-                placeholder = { Text("Kirim pesan", fontSize = T.body, color = T.text3) },
+                placeholder = { Text("Kirim pesan ke Muse", fontSize = T.body, color = T.text3) },
                 textStyle = androidx.compose.ui.text.TextStyle(fontSize = T.body, color = T.text),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = { onSend() }),
-                shape = RoundedCornerShape(26.dp),
+                shape = RoundedCornerShape(28.dp),
                 colors = TextFieldDefaults.colors(
                     focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
                     focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
-                    cursorColor = T.cyan, focusedTextColor = T.text, unfocusedTextColor = T.text
+                    cursorColor = T.acc3, focusedTextColor = T.text, unfocusedTextColor = T.text
                 ),
                 modifier = Modifier.weight(1f)
             )
-            IconTap(R.drawable.ic_mic, "suara", T.text3, 16.dp, onMic)
-            Spacer(Modifier.width(2.dp))
+            IconTap(R.drawable.ic_ms_mic, "dikte suara", T.text3, 18.dp, onMic)
             Pressable(onClick = { if (busy) onStop() else onSend() }, radius = 24.dp, minSize = 46.dp) {
                 Box(
                     Modifier.size(40.dp).clip(CircleShape).background(T.accent),
                     contentAlignment = Alignment.Center
                 ) {
                     if (busy) Box(
-                        Modifier.size(11.dp).clip(RoundedCornerShape(3.dp)).background(Color(0xFF0B0716))
+                        Modifier.size(11.dp).clip(RoundedCornerShape(3.dp)).background(T.onAcc)
                     ) else Image(
-                        painterResource(R.drawable.ic_send), null,
-                        colorFilter = ColorFilter.tint(Color(0xFF0B0716)), modifier = Modifier.size(17.dp)
+                        painterResource(R.drawable.ic_ms_arrow_upward), "kirim",
+                        colorFilter = ColorFilter.tint(T.onAcc), modifier = Modifier.size(19.dp)
                     )
                 }
             }
@@ -626,40 +661,47 @@ private fun ChatTab(
     ) {
         if (chat.isEmpty()) item {
             Column(
-                Modifier.fillMaxWidth().padding(top = 14.dp),
+                Modifier.fillMaxWidth().padding(top = 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(
-                    Modifier.size(74.dp).clip(RoundedCornerShape(26.dp)).background(T.accentSoft)
-                        .border(1.dp, T.lineHi, RoundedCornerShape(26.dp)),
+                    Modifier.size(72.dp).clip(RoundedCornerShape(24.dp)).background(T.accentSoft)
+                        .border(1.dp, T.hairline, RoundedCornerShape(24.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
-                        painterResource(R.drawable.ic_spark), null,
-                        colorFilter = ColorFilter.tint(T.cyan), modifier = Modifier.size(34.dp)
+                        painterResource(R.drawable.ic_ms_auto_awesome), null,
+                        colorFilter = ColorFilter.tint(T.acc3), modifier = Modifier.size(34.dp)
                     )
                 }
                 Spacer(Modifier.height(14.dp))
-                Text("Ada yang bisa saya kerjakan?", fontSize = T.hero, fontWeight = FontWeight.Bold, color = T.text)
+                Text(
+                    "Ada yang bisa saya kerjakan?", fontSize = T.hero,
+                    fontWeight = FontWeight.Bold, color = T.text, textAlign = TextAlign.Center
+                )
                 Text(
                     "Saya membuka browser di HP ini, membaca halaman,\nklik, dan mengisi formulir untukmu.",
                     fontSize = T.body, color = T.text2, textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(top = 5.dp)
+                    modifier = Modifier.padding(top = 6.dp)
                 )
-                Spacer(Modifier.height(14.dp))
-                IDEAS.take(3).forEach { s ->
-                    GlassPanel(Modifier.fillMaxWidth().padding(vertical = 3.dp), radius = 18.dp) {
-                        Pressable(onClick = { onUse(s.title + ". " + s.body) }, radius = 18.dp, minSize = 48.dp) {
+                Spacer(Modifier.height(16.dp))
+                SEED_IDEAS.take(3).forEach { s ->
+                    GlassPanel(Modifier.fillMaxWidth().padding(vertical = 4.dp), radius = 20.dp) {
+                        Pressable(onClick = { onUse(s.title + ". " + s.body) }, radius = 20.dp, minSize = 48.dp) {
                             Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 11.dp),
+                                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Image(
-                                    painterResource(R.drawable.ic_idea), null,
-                                    colorFilter = ColorFilter.tint(T.violet), modifier = Modifier.size(15.dp)
+                                    painterResource(R.drawable.ic_ms_lightbulb), null,
+                                    colorFilter = ColorFilter.tint(T.acc1), modifier = Modifier.size(16.dp)
                                 )
-                                Spacer(Modifier.width(10.dp))
+                                Spacer(Modifier.width(11.dp))
                                 Text(s.title, fontSize = T.body, color = T.text, modifier = Modifier.weight(1f))
+                                Image(
+                                    painterResource(R.drawable.ic_ms_chevron_right), null,
+                                    colorFilter = ColorFilter.tint(T.text3), modifier = Modifier.size(16.dp)
+                                )
                             }
                         }
                     }
@@ -678,18 +720,18 @@ private fun ChatTab(
                     if (mine) Box(
                         Modifier
                             .fillMaxWidth(0.84f)
-                            .clip(RoundedCornerShape(22.dp, 22.dp, 6.dp, 22.dp))
-                            .background(if (m.role == "error") Brush.linearGradient(listOf(T.danger, T.amber)) else T.accent)
+                            .clip(RoundedCornerShape(22.dp, 22.dp, 8.dp, 22.dp))
+                            .background(if (m.role == "error") Brush.linearGradient(listOf(T.err, T.warn)) else T.accent)
                             .padding(horizontal = 14.dp, vertical = 11.dp)
                     ) {
                         Text(
-                            m.text, fontSize = T.body, lineHeight = 18.sp,
-                            color = if (m.role == "error") Color(0xFF2A0A0A) else Color(0xFF0B0716)
+                            m.text, fontSize = T.body, lineHeight = 20.sp,
+                            color = if (m.role == "error") Color(0xFF2A0A0A) else T.onAcc
                         )
                     } else GlassPanel(Modifier.fillMaxWidth(0.94f), radius = 22.dp) {
                         Text(
-                            m.text, fontSize = T.body, lineHeight = 18.sp, color = T.text,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp)
+                            m.text, fontSize = T.body, lineHeight = 20.sp, color = T.text,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
                         )
                     }
                 }
@@ -704,22 +746,13 @@ private fun ChatTab(
                     Text("AKTIVITAS", fontSize = T.meta, color = T.text3, letterSpacing = 1.3.sp)
                     Spacer(Modifier.width(9.dp))
                     if (busy) {
-                        StatusDot(T.cyan, true)
+                        Waveform(T.acc3)
                         Spacer(Modifier.width(6.dp))
-                        Text("berjalan", fontSize = T.meta, color = T.cyan)
+                        Text("berjalan", fontSize = T.meta, color = T.acc3)
                     }
                 }
                 Column(
-                    Modifier.padding(top = 9.dp, start = 3.dp).fillMaxWidth().drawBehind {
-                        val x = 12.dp.toPx()
-                        drawLine(
-                            Brush.verticalGradient(
-                                listOf(T.violet.copy(alpha = 0.6f), T.cyan.copy(alpha = 0.1f))
-                            ),
-                            Offset(x, 4.dp.toPx()), Offset(x, size.height - 8.dp.toPx()),
-                            strokeWidth = 1.6.dp.toPx()
-                        )
-                    }
+                    Modifier.padding(top = 9.dp, start = 3.dp).fillMaxWidth()
                 ) {
                     acts.takeLast(4).forEach { a ->
                         Row(
@@ -728,13 +761,13 @@ private fun ChatTab(
                         ) {
                             Box(
                                 Modifier.size(25.dp).clip(CircleShape)
-                                    .background(Brush.verticalGradient(listOf(Color(0x448B5CF6), Color(0x2222D3EE))))
-                                    .border(1.dp, T.lineHi, CircleShape),
+                                    .background(Brush.verticalGradient(listOf(Color(0x44A78BFA), Color(0x2260A5FA))))
+                                    .border(1.dp, T.hairline, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Image(
                                     painterResource(a.icon), null,
-                                    colorFilter = ColorFilter.tint(T.cyan), modifier = Modifier.size(12.dp)
+                                    colorFilter = ColorFilter.tint(T.acc3), modifier = Modifier.size(12.dp)
                                 )
                             }
                             Spacer(Modifier.width(11.dp))
@@ -749,25 +782,26 @@ private fun ChatTab(
         }
 
         if (lastUrl.isNotBlank()) item {
-            BrowserCard(lastUrl, lastTitle, thumb, human, onOpenBrowser, onTakeOver)
+            BrowserCard(lastUrl, lastTitle, thumb, human, onOpenBrowser, onTakeOver, busy)
         }
     }
 }
 
 @Composable
-private fun BrowserCard(url: String, title: String, thumb: Bitmap?, human: Boolean, onOpen: () -> Unit, onTake: () -> Unit) {
+private fun BrowserCard(
+    url: String, title: String, thumb: Bitmap?, human: Boolean,
+    onOpen: () -> Unit, onTake: () -> Unit, busy: Boolean
+) {
     GlassPanel(
         Modifier.fillMaxWidth(),
         radius = 26.dp,
-        glow = (if (human) T.amber else T.violet).copy(alpha = 0.45f)
+        glow = (if (human) T.warn else T.acc1).copy(alpha = 0.4f)
     ) {
         Column(Modifier.padding(T.cardPad)) {
-            Box(
-                Modifier.fillMaxWidth().height(2.dp).clip(RoundedCornerShape(1.dp)).background(T.accent)
-            )
-            Row(Modifier.padding(top = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.fillMaxWidth().height(2.dp).clip(RoundedCornerShape(1.dp)).background(T.accent))
+            Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(30.dp).clip(CircleShape)
+                    Modifier.size(32.dp).clip(CircleShape)
                         .background(
                             if (human) Brush.linearGradient(listOf(Color(0x44F5A524), Color(0x22F5A524)))
                             else T.accentSoft
@@ -775,30 +809,36 @@ private fun BrowserCard(url: String, title: String, thumb: Bitmap?, human: Boole
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
-                        painterResource(if (human) R.drawable.ic_alert else R.drawable.ic_globe), null,
-                        colorFilter = ColorFilter.tint(if (human) T.amber else T.cyan),
-                        modifier = Modifier.size(16.dp)
+                        painterResource(if (human) R.drawable.ic_ms_warning else R.drawable.ic_globe), null,
+                        colorFilter = ColorFilter.tint(if (human) T.warn else T.acc3),
+                        modifier = Modifier.size(17.dp)
                     )
                 }
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(11.dp))
                 Column(Modifier.weight(1f)) {
                     Text("Browser", fontSize = T.label, fontWeight = FontWeight.SemiBold, color = T.text)
                     Text(
-                        if (human) "Perlu tindakan" else "sedang dipakai agen",
-                        fontSize = T.meta, color = if (human) T.amber else T.text2
+                        when {
+                            human -> "Perlu tindakan"
+                            busy -> "sedang dipakai agen"
+                            else -> "terakhir dibuka agen"
+                        },
+                        fontSize = T.meta, color = if (human) T.warn else T.text2
                     )
                 }
-                Text(url.replace("https://", ""), fontSize = T.meta, color = T.text2, maxLines = 1,
-                    overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 7.dp))
             }
+            Text(
+                url.replace("https://", ""), fontSize = T.meta, color = T.text2, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 7.dp)
+            )
 
             if (thumb != null) Image(
                 thumb.asImageBitmap(), null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(118.dp)
-                    .clip(RoundedCornerShape(T.inner(24.dp, T.cardPad)))
+                    .clip(RoundedCornerShape(T.inner(26.dp, T.cardPad)))
             ) else Box(Modifier.fillMaxWidth().padding(top = 12.dp).height(78.dp)) {
-                ShimmerBox(Modifier.fillMaxSize(), T.inner(24.dp, T.cardPad))
+                ShimmerBox(Modifier.fillMaxSize(), T.inner(26.dp, T.cardPad))
                 Column(
                     Modifier.align(Alignment.Center).padding(horizontal = 14.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
@@ -816,7 +856,7 @@ private fun BrowserCard(url: String, title: String, thumb: Bitmap?, human: Boole
             }
 
             Row(
-                Modifier.fillMaxWidth().padding(top = 11.dp),
+                Modifier.fillMaxWidth().padding(top = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 PillBtn("Ambil alih", true, R.drawable.ic_cursor) { onTake() }
@@ -831,11 +871,11 @@ private fun BrowserCard(url: String, title: String, thumb: Bitmap?, human: Boole
 private fun BrowserScreen(url: String, human: Boolean, onToggle: () -> Unit, onBack: () -> Unit) {
     Row(
         Modifier.fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(Color(0xF20B0820), Color(0xD9060410))))
+            .background(Brush.verticalGradient(listOf(Color(0xF21E293B), Color(0xD9101A33))))
             .padding(horizontal = 6.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        IconTap(R.drawable.ic_close, "tutup browser", T.text, 17.dp) { onBack() }
+        IconTap(R.drawable.ic_ms_close, "tutup browser", T.text, 18.dp) { onBack() }
         Text(
             url.ifBlank { "belum ada halaman" }, fontSize = T.meta, color = T.text2,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
@@ -855,23 +895,23 @@ private fun SettingsScreen(
             .padding(horizontal = T.edge).padding(bottom = 112.dp)
     ) {
         Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconTap(R.drawable.ic_close, "kembali", T.text, 17.dp) { onBack() }
-            Spacer(Modifier.width(6.dp))
-            Text("Setelan", fontSize = T.title, fontWeight = FontWeight.SemiBold, color = T.text)
+            IconTap(R.drawable.ic_ms_close, "kembali", T.text, 18.dp) { onBack() }
+            Spacer(Modifier.width(8.dp))
+            Text("Setelan", fontSize = T.hero, fontWeight = FontWeight.Bold, color = T.text)
         }
 
         GlassPanel(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(14.dp)) {
-                Text("Provider", fontSize = T.label, fontWeight = FontWeight.SemiBold, color = T.cyan)
+            Column(Modifier.padding(T.cardPad)) {
+                Text("Provider", fontSize = T.label, fontWeight = FontWeight.SemiBold, color = T.acc3)
                 Text(
                     "Base URL + API key OpenAI-compatible. Daftar model diambil otomatis.",
-                    fontSize = T.meta, color = T.text2, modifier = Modifier.padding(top = 3.dp, bottom = 10.dp)
+                    fontSize = T.meta, color = T.text2, modifier = Modifier.padding(top = 3.dp, bottom = 12.dp)
                 )
                 Field("Base URL", base, "https://api.provider.com/v1", false, onBase)
-                Spacer(Modifier.height(9.dp))
+                Spacer(Modifier.height(10.dp))
                 Field("API key", key, "sk-…", true, onKey)
-                Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    PillBtn("Muat model", true, R.drawable.ic_spark) { onLoad() }
+                Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PillBtn("Muat model", true, R.drawable.ic_ms_refresh) { onLoad() }
                     Spacer(Modifier.width(10.dp))
                     Text(
                         status.ifBlank { if (models.isEmpty()) "" else "${models.size} model" },
@@ -880,17 +920,17 @@ private fun SettingsScreen(
                 }
                 models.chunked(2).forEach { pair ->
                     Row(
-                        Modifier.fillMaxWidth().padding(top = 7.dp),
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        Modifier.fillMaxWidth().padding(top = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         pair.forEach { m ->
                             val on = m == model
                             Pressable(onClick = { onModel(m) }, radius = 14.dp, minSize = 48.dp, modifier = Modifier.weight(1f)) {
                                 Box(
                                     Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                                        .background(if (on) T.accentSoft else Brush.verticalGradient(listOf(T.glassLo, T.glassLo)))
-                                        .border(1.dp, if (on) T.cyan.copy(alpha = 0.6f) else T.lineLo, RoundedCornerShape(14.dp))
-                                        .padding(horizontal = 10.dp, vertical = 12.dp)
+                                        .background(if (on) T.accentSoft else Brush.verticalGradient(listOf(T.hairlineSoft, T.hairlineSoft)))
+                                        .border(1.dp, if (on) T.acc3.copy(alpha = 0.6f) else T.hairlineSoft, RoundedCornerShape(14.dp))
+                                        .padding(horizontal = 11.dp, vertical = 12.dp)
                                 ) {
                                     Text(
                                         m, fontSize = T.meta, color = if (on) T.text else T.text2,
@@ -905,30 +945,27 @@ private fun SettingsScreen(
             }
         }
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         GlassPanel(Modifier.fillMaxWidth()) {
-            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(T.cardPad), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Minta izin sebelum klik/ketik", fontSize = T.body, color = T.text)
-                    Text("kartu izin sebelum agen bertindak", fontSize = T.meta, color = T.text2)
+                    Text("kartu izin muncul sebelum agen bertindak", fontSize = T.meta, color = T.text2)
                 }
                 PillBtn(if (approval) "aktif" else "mati", approval) { onApproval(!approval) }
             }
         }
 
-        Spacer(Modifier.height(10.dp))
-        GlassPanel(Modifier.fillMaxWidth(), glow = T.danger.copy(alpha = 0.35f)) {
-            Pressable(onClick = onReset, radius = 20.dp, minSize = 48.dp) {
-                Row(
-                    Modifier.fillMaxWidth().padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+        Spacer(Modifier.height(12.dp))
+        GlassPanel(Modifier.fillMaxWidth(), glow = T.err.copy(alpha = 0.3f)) {
+            Pressable(onClick = onReset, radius = 22.dp, minSize = 48.dp) {
+                Row(Modifier.fillMaxWidth().padding(T.cardPad), verticalAlignment = Alignment.CenterVertically) {
                     Image(
-                        painterResource(R.drawable.ic_alert), null,
-                        colorFilter = ColorFilter.tint(T.danger), modifier = Modifier.size(16.dp)
+                        painterResource(R.drawable.ic_ms_warning), null,
+                        colorFilter = ColorFilter.tint(T.err), modifier = Modifier.size(17.dp)
                     )
-                    Spacer(Modifier.width(10.dp))
-                    Text("Mulai percakapan baru", fontSize = T.body, color = T.danger)
+                    Spacer(Modifier.width(11.dp))
+                    Text("Mulai percakapan baru", fontSize = T.body, color = T.err)
                 }
             }
         }
@@ -948,11 +985,11 @@ private fun Field(label: String, value: String, hint: String, secret: Boolean, o
             textStyle = androidx.compose.ui.text.TextStyle(fontSize = T.body, color = T.text),
             shape = RoundedCornerShape(14.dp),
             colors = TextFieldDefaults.colors(
-                focusedContainerColor = Color(0x14000000), unfocusedContainerColor = Color(0x14000000),
+                focusedContainerColor = Color(0x14FFFFFF), unfocusedContainerColor = Color(0x14FFFFFF),
                 focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
-                cursorColor = T.cyan, focusedTextColor = T.text, unfocusedTextColor = T.text
+                cursorColor = T.acc3, focusedTextColor = T.text, unfocusedTextColor = T.text
             ),
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+            modifier = Modifier.fillMaxWidth().padding(top = 5.dp)
         )
     }
 }
