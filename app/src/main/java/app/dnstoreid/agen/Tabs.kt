@@ -88,18 +88,18 @@ fun FeedTab(
 ) {
     Column(Modifier.fillMaxSize()) {
         Head("Feed", "ringkasan terjadwal oleh agen", R.drawable.ic_log)
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = T.edge), verticalAlignment = Alignment.CenterVertically) {
             InputBox(prompt, "mis. ringkas email penting tiap pagi", onPrompt, Modifier.weight(1f))
             Spacer(Modifier.width(8.dp))
             PillBtn("Buat", true, R.drawable.ic_spark) { onGenerate() }
         }
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(top = 10.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(9.dp)
+            contentPadding = PaddingValues(top = 10.dp, bottom = 112.dp),
+            verticalArrangement = Arrangement.spacedBy(T.gap)
         ) {
             if (bullets.isEmpty()) item {
-                GlassCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                GlassPanel(Modifier.fillMaxWidth().padding(horizontal = T.edge)) {
                     Text(
                         "Belum ada ringkasan. Tulis arahan di atas lalu tekan Buat — agen membuka browser, " +
                             "membaca halaman yang kamu tentukan, dan menulis ringkasannya di sini.",
@@ -108,7 +108,7 @@ fun FeedTab(
                 }
             }
             items(bullets.withIndex().toList()) { (i, b) ->
-                GlassCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                GlassPanel(Modifier.fillMaxWidth().padding(horizontal = T.edge)) {
                     Column(Modifier.padding(13.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(6.dp).clip(CircleShape).background(T.violet))
@@ -136,11 +136,11 @@ fun IdeasTab(ideas: List<Idea>, onUse: (String) -> Unit) {
         Head("Ideas", "kurasi ide oleh agen — pilih satu untuk dikerjakan", R.drawable.ic_idea)
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(9.dp)
+            contentPadding = PaddingValues(bottom = 112.dp),
+            verticalArrangement = Arrangement.spacedBy(T.gap)
         ) {
             items(ideas) { idea ->
-                GlassCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                GlassPanel(Modifier.fillMaxWidth().padding(horizontal = T.edge)) {
                     Pressable(onClick = { onUse(idea.title + ". " + idea.body) }, radius = 22.dp, minSize = 48.dp) {
                         Row(
                             Modifier.fillMaxWidth().padding(13.dp),
@@ -176,7 +176,7 @@ fun GoalsTab(
     val done = goals.count { it.done }
     Column(Modifier.fillMaxSize()) {
         Head("Goals", "$done dari ${goals.size} selesai", R.drawable.ic_target)
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = T.edge), verticalAlignment = Alignment.CenterVertically) {
             InputBox(draft, "target baru…", onDraft, Modifier.weight(1f))
             Spacer(Modifier.width(8.dp))
             PillBtn("Tambah", true, R.drawable.ic_plus) { onAdd() }
@@ -194,11 +194,11 @@ fun GoalsTab(
         }
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(top = 4.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(9.dp)
+            contentPadding = PaddingValues(top = 4.dp, bottom = 112.dp),
+            verticalArrangement = Arrangement.spacedBy(T.gap)
         ) {
             if (goals.isEmpty()) item {
-                GlassCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                GlassPanel(Modifier.fillMaxWidth().padding(horizontal = T.edge)) {
                     Text(
                         "Belum ada target. Tambahkan satu di atas.",
                         fontSize = T.body, color = T.text2, modifier = Modifier.padding(14.dp)
@@ -206,8 +206,8 @@ fun GoalsTab(
                 }
             }
             items(goals.withIndex().toList()) { (i, g) ->
-                GlassCard(
-                    Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                GlassPanel(
+                    Modifier.fillMaxWidth().padding(horizontal = T.edge),
                     glow = if (g.done) T.mint.copy(alpha = 0.3f) else null
                 ) {
                     Row(
@@ -250,11 +250,11 @@ fun LibraryTab(items: List<Artifact>, onDelete: (Int) -> Unit, onOpen: (Artifact
         Head("Library", "artefak dan hasil kerja agen", R.drawable.ic_book)
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(9.dp)
+            contentPadding = PaddingValues(bottom = 112.dp),
+            verticalArrangement = Arrangement.spacedBy(T.gap)
         ) {
             if (items.isEmpty()) item {
-                GlassCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                GlassPanel(Modifier.fillMaxWidth().padding(horizontal = T.edge)) {
                     Text(
                         "Belum ada artefak. Hasil agen (halaman, ringkasan, tangkapan layar) muncul di sini.",
                         fontSize = T.body, color = T.text2, modifier = Modifier.padding(14.dp)
@@ -262,7 +262,7 @@ fun LibraryTab(items: List<Artifact>, onDelete: (Int) -> Unit, onOpen: (Artifact
                 }
             }
             items(items.withIndex().toList()) { (i, a) ->
-                GlassCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                GlassPanel(Modifier.fillMaxWidth().padding(horizontal = T.edge)) {
                     Row(
                         Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
                         verticalAlignment = Alignment.CenterVertically

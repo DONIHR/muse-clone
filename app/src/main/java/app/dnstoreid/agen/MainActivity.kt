@@ -22,6 +22,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -107,6 +110,16 @@ private val IDEAS = listOf(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // edge-to-edge penuh (bab 1.5): bar sistem transparan, konten mengalir ke tepi
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = (android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+            or android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+            or android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION)
+        @Suppress("DEPRECATION")
+        run {
+            window.statusBarColor = android.graphics.Color.TRANSPARENT
+            window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        }
         val p = getSharedPreferences("agen", 0)
         intent?.let { i ->
             val e = p.edit()
@@ -314,7 +327,6 @@ private fun Home(autoRun: String? = null) {
             if (!busy && banner != null && banner != "agen bekerja…") banner = null
         }
     }
-
     val activity = ctx as? android.app.Activity
     LaunchedEffect(screen, agent.lastUrl) {
         if (screen == 2 && activity != null) {
@@ -333,8 +345,8 @@ private fun Home(autoRun: String? = null) {
         )
 
         if (screen != 2) Box(Modifier.fillMaxSize().background(T.ink)) {
-            AmbientBackground()
-            Column(Modifier.fillMaxSize().imePadding()) {
+            MeshGradient()
+            Column(Modifier.fillMaxSize().imePadding().windowInsetsPadding(WindowInsets.statusBars)) {
 
                 Header(
                     model = model,
@@ -348,7 +360,7 @@ private fun Home(autoRun: String? = null) {
                         enter = slideInVertically { -it / 2 } + fadeIn() + expandVertically(),
                         exit = fadeOut() + shrinkVertically()
                     ) {
-                        if (banner != null) Box(Modifier.padding(top = 4.dp)) {
+                        if (banner != null) Box(Modifier.padding(horizontal = T.edge, vertical = 4.dp)) {
                             FloatingBanner(
                                 banner.orEmpty(),
                                 accent = when {
@@ -421,7 +433,7 @@ private fun Home(autoRun: String? = null) {
                 if (screen == 0 && tab == 0) {
                     agent.pendingAction?.let { pending ->
                         Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
-                            GlassCard(Modifier.fillMaxWidth(), radius = 18.dp, glow = T.amber.copy(alpha = 0.5f)) {
+                            GlassPanel(Modifier.fillMaxWidth(), radius = 18.dp, glow = T.amber.copy(alpha = 0.5f)) {
                                 Row(
                                     Modifier.padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically
@@ -443,6 +455,16 @@ private fun Home(autoRun: String? = null) {
                         }
                     }
 
+                }
+
+                Spacer(Modifier.height(8.dp))
+            }
+
+            Column(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC0A0F1E))))
+            ) {
+                if (screen == 0 && tab == 0) {
                     Composer(
                         input = input,
                         onInput = { input = it },
@@ -458,8 +480,7 @@ private fun Home(autoRun: String? = null) {
                         }
                     )
                 }
-
-                NavBar(tab, screen == 0) { i -> tab = i; screen = 0 }
+                FloatingNav(tab, screen == 0) { i -> tab = i; screen = 0 }
             }
 
             // banner melayang di atas, tema gelap (bukan toast sistem)
@@ -480,7 +501,7 @@ private fun Home(autoRun: String? = null) {
 @Composable
 private fun Header(model: String, human: Boolean, busy: Boolean, onModel: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(start = 14.dp, end = 10.dp, top = 14.dp, bottom = 10.dp),
+        Modifier.fillMaxWidth().padding(start = T.edge, end = 8.dp, top = 12.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
@@ -496,7 +517,7 @@ private fun Header(model: String, human: Boolean, busy: Boolean, onModel: () -> 
         Column(Modifier.weight(1f)) {
             Text("MusesAI", fontSize = T.title, fontWeight = FontWeight.Bold, color = T.text)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                PulseDot(if (human) T.amber else if (busy) T.cyan else T.mint, busy)
+                if (busy) Waveform() else StatusDot(if (human) T.amber else T.mint, false)
                 Spacer(Modifier.width(7.dp))
                 Text(
                     if (human) "kamu yang pegang kendali" else if (busy) "bekerja…" else "siap",
@@ -537,7 +558,7 @@ private fun Composer(
     onMic: () -> Unit
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 10.dp),
+        Modifier.fillMaxWidth().padding(start = T.edge, end = T.edge, top = 4.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(
@@ -581,51 +602,7 @@ private fun Composer(
     }
 }
 
-@Composable
-private fun NavBar(tab: Int, enabled: Boolean, onPick: (Int) -> Unit) {
-    val icons = listOf(
-        R.drawable.ic_spark to "Chat",
-        R.drawable.ic_log to "Feed",
-        R.drawable.ic_idea to "Ideas",
-        R.drawable.ic_target to "Goals",
-        R.drawable.ic_book to "Library"
-    )
-    Row(
-        Modifier.fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(Color(0xCC0B0820), Color(0xE6060410))))
-            .padding(vertical = 6.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly
-    ) {
-        icons.forEachIndexed { i, (icon, label) ->
-            val active = tab == i && enabled
-            val a by animateFloatAsState(if (active) 1f else 0f, tween(220), label = "nav")
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(if (active) T.accentSoft else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
-                    .clickable { onPick(i) }
-                    .padding(horizontal = 12.dp, vertical = 7.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Image(
-                        painterResource(icon), null,
-                        colorFilter = ColorFilter.tint(if (active) T.text else T.text3),
-                        modifier = Modifier.size(20.dp).scale(1f + 0.12f * a)
-                    )
-                    if (active) Box(
-                        Modifier.size(5.dp).offset(y = 17.dp).clip(CircleShape)
-                            .background(T.cyan).alpha(0.9f)
-                    )
-                }
-                Spacer(Modifier.height(3.dp))
-                Text(label, fontSize = T.meta, color = if (active) T.text else T.text3)
-            }
-        }
-    }
-}
-
-/** Gelembung masuk dengan animasi lembut. */
+/** Gelembung masuk dengan animasi pegas. */
 @Composable
 private fun Appear(keys: Any? = Unit, content: @Composable () -> Unit) {
     var shown by remember(keys) { mutableStateOf(false) }
@@ -644,8 +621,8 @@ private fun ChatTab(
 ) {
     LazyColumn(
         Modifier.fillMaxSize(), state = listState,
-        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        contentPadding = PaddingValues(start = T.edge, end = T.edge, top = 4.dp, bottom = 150.dp),
+        verticalArrangement = Arrangement.spacedBy(T.gap)
     ) {
         if (chat.isEmpty()) item {
             Column(
@@ -663,7 +640,7 @@ private fun ChatTab(
                     )
                 }
                 Spacer(Modifier.height(14.dp))
-                Text("Ada yang bisa saya kerjakan?", fontSize = T.title, fontWeight = FontWeight.SemiBold, color = T.text)
+                Text("Ada yang bisa saya kerjakan?", fontSize = T.hero, fontWeight = FontWeight.Bold, color = T.text)
                 Text(
                     "Saya membuka browser di HP ini, membaca halaman,\nklik, dan mengisi formulir untukmu.",
                     fontSize = T.body, color = T.text2, textAlign = TextAlign.Center,
@@ -671,7 +648,7 @@ private fun ChatTab(
                 )
                 Spacer(Modifier.height(14.dp))
                 IDEAS.take(3).forEach { s ->
-                    GlassCard(Modifier.fillMaxWidth().padding(vertical = 3.dp), radius = 18.dp) {
+                    GlassPanel(Modifier.fillMaxWidth().padding(vertical = 3.dp), radius = 18.dp) {
                         Pressable(onClick = { onUse(s.title + ". " + s.body) }, radius = 18.dp, minSize = 48.dp) {
                             Row(
                                 Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 11.dp),
@@ -709,7 +686,7 @@ private fun ChatTab(
                             m.text, fontSize = T.body, lineHeight = 18.sp,
                             color = if (m.role == "error") Color(0xFF2A0A0A) else Color(0xFF0B0716)
                         )
-                    } else GlassCard(Modifier.fillMaxWidth(0.94f), radius = 22.dp) {
+                    } else GlassPanel(Modifier.fillMaxWidth(0.94f), radius = 22.dp) {
                         Text(
                             m.text, fontSize = T.body, lineHeight = 18.sp, color = T.text,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp)
@@ -719,13 +696,15 @@ private fun ChatTab(
             }
         }
 
+        if (busy && chat.lastOrNull()?.role == "user") item { SkeletonCard() }
+
         if (acts.isNotEmpty()) item {
             Column(Modifier.fillMaxWidth().padding(start = 4.dp, top = 2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("AKTIVITAS", fontSize = T.meta, color = T.text3, letterSpacing = 1.3.sp)
                     Spacer(Modifier.width(9.dp))
                     if (busy) {
-                        PulseDot(T.cyan, true)
+                        StatusDot(T.cyan, true)
                         Spacer(Modifier.width(6.dp))
                         Text("berjalan", fontSize = T.meta, color = T.cyan)
                     }
@@ -777,12 +756,12 @@ private fun ChatTab(
 
 @Composable
 private fun BrowserCard(url: String, title: String, thumb: Bitmap?, human: Boolean, onOpen: () -> Unit, onTake: () -> Unit) {
-    GlassCard(
+    GlassPanel(
         Modifier.fillMaxWidth(),
         radius = 26.dp,
         glow = (if (human) T.amber else T.violet).copy(alpha = 0.45f)
     ) {
-        Column(Modifier.padding(13.dp)) {
+        Column(Modifier.padding(T.cardPad)) {
             Box(
                 Modifier.fillMaxWidth().height(2.dp).clip(RoundedCornerShape(1.dp)).background(T.accent)
             )
@@ -816,25 +795,21 @@ private fun BrowserCard(url: String, title: String, thumb: Bitmap?, human: Boole
             if (thumb != null) Image(
                 thumb.asImageBitmap(), null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxWidth().padding(top = 10.dp).height(112.dp)
-                    .clip(RoundedCornerShape(16.dp))
-            ) else Box(
-                Modifier.fillMaxWidth().padding(top = 10.dp).height(72.dp)
-                    .clip(RoundedCornerShape(16.dp)).background(Color(0x14000000))
-                    .border(1.dp, T.lineLo, RoundedCornerShape(16.dp)),
-                contentAlignment = Alignment.Center
-            ) {
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(118.dp)
+                    .clip(RoundedCornerShape(T.inner(24.dp, T.cardPad)))
+            ) else Box(Modifier.fillMaxWidth().padding(top = 12.dp).height(78.dp)) {
+                ShimmerBox(Modifier.fillMaxSize(), T.inner(24.dp, T.cardPad))
                 Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.padding(horizontal = 14.dp)
+                    Modifier.align(Alignment.Center).padding(horizontal = 14.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Image(
                         painterResource(R.drawable.ic_globe), null,
-                        colorFilter = ColorFilter.tint(T.text3), modifier = Modifier.size(19.dp)
+                        colorFilter = ColorFilter.tint(T.text2), modifier = Modifier.size(19.dp)
                     )
                     Text(
-                        title.ifBlank { "belum ada judul halaman" },
-                        fontSize = T.meta, color = T.text2, maxLines = 1,
+                        title.ifBlank { "menunggu halaman…" },
+                        fontSize = T.meta, color = T.text, maxLines = 1,
                         overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp)
                     )
                 }
@@ -877,7 +852,7 @@ private fun SettingsScreen(
 ) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(horizontal = 12.dp).padding(bottom = 18.dp)
+            .padding(horizontal = T.edge).padding(bottom = 112.dp)
     ) {
         Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             IconTap(R.drawable.ic_close, "kembali", T.text, 17.dp) { onBack() }
@@ -885,7 +860,7 @@ private fun SettingsScreen(
             Text("Setelan", fontSize = T.title, fontWeight = FontWeight.SemiBold, color = T.text)
         }
 
-        GlassCard(Modifier.fillMaxWidth()) {
+        GlassPanel(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp)) {
                 Text("Provider", fontSize = T.label, fontWeight = FontWeight.SemiBold, color = T.cyan)
                 Text(
@@ -931,7 +906,7 @@ private fun SettingsScreen(
         }
 
         Spacer(Modifier.height(10.dp))
-        GlassCard(Modifier.fillMaxWidth()) {
+        GlassPanel(Modifier.fillMaxWidth()) {
             Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Minta izin sebelum klik/ketik", fontSize = T.body, color = T.text)
@@ -942,7 +917,7 @@ private fun SettingsScreen(
         }
 
         Spacer(Modifier.height(10.dp))
-        GlassCard(Modifier.fillMaxWidth(), glow = T.danger.copy(alpha = 0.35f)) {
+        GlassPanel(Modifier.fillMaxWidth(), glow = T.danger.copy(alpha = 0.35f)) {
             Pressable(onClick = onReset, radius = 20.dp, minSize = 48.dp) {
                 Row(
                     Modifier.fillMaxWidth().padding(14.dp),

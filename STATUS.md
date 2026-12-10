@@ -35,6 +35,13 @@ TAPI: model dari provider sendiri (base URL + API key), semua dijalankan di HP
 - [x] Tampilan v2: 5 tab + nav bawah, header identitas + kapsul status, kartu Browser
       (ikon amber "Perlu tindakan" + pratinjau + Ambil alih), composer kapsul
       (plus / mic / kirim biru), latar aurora bergerak, ikon garis vector.
+- [x] Tampilan v3 (Material 3 Expressive, sesuai PDF panduan pengguna): sistem desain di
+      `Design.kt` — tonal surface stepping + hairline 12%, mesh gradient muted, sudut
+      konsentris (T.inner), grid 8dp (margin 16, gap 12, card pad 16), spring
+      MediumBouncy+StiffnessLow + tekan 0.96f + haptic, shimmer skeleton, waveform
+      progress, nav kapsul melayang (label melebar saat aktif), banner dalam alur.
+- [x] Edge-to-edge (bar sistem transparan + inset status bar).
+- [x] Uji emulator: chat + kartu Browser + Setelan ter-render, tanpa crash.
 - [ ] Uji jalan di emulator (system-image android-29 tersedia; TANPA KVM → pakai
       `scripts/emu_test.sh`, TCG lambat). Hasil: shot_agen.png
 - [ ] Uji sungguhan dengan provider user (butuh base URL + key)
