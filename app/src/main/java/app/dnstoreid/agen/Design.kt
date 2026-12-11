@@ -72,7 +72,7 @@ import kotlin.math.sin
  *  - motion spring (DampingRatioMediumBouncy + StiffnessLow), tekan mengecil 0.96f + haptic
  *  - shimmer saat memuat, waveform progress saat bekerja (bukan spinner)
  *  - satu warna aksen utama (violet→biru), blur/glow hanya pada elemen melayang
- *  - tipografi kontras: judul 22sp Bold, isi 14sp, label 12.5sp, meta 11sp
+ *  - tipografi kecil (selera user): hero 15sp, title 12.5sp, body 11sp, label 10sp, meta 9sp
  */
 /**
  * Palet mutable: mode Terang/Gelap/Sistem mengganti nilai di sini, seluruh UI
@@ -157,11 +157,11 @@ object T {
     val text3: Color get() = Pal.text3.value
 
     // --- tipografi (bab 3 panduan) ---
-    val hero = 22.sp
-    val title = 17.sp
-    val body = 14.sp
-    val label = 12.5.sp
-    val meta = 11.sp
+    val hero = 15.sp
+    val title = 12.5.sp
+    val body = 11.sp
+    val label = 10.sp
+    val meta = 9.sp
 
     val accent = Brush.linearGradient(listOf(acc1, acc2))
     val accentSoft = Brush.linearGradient(listOf(Color(0x4DA78BFA), Color(0x2E22D3EE)))
@@ -183,10 +183,10 @@ object T {
     /** Rumus sudut konsentris: R_dalam = R_luar − Padding. */
     fun inner(outer: Dp, padding: Dp): Dp = (outer - padding).coerceAtLeast(0.dp)
 
-    val cardOuter = 24.dp
-    val gap = 12.dp
-    val edge = 16.dp
-    val cardPad = 16.dp
+    val cardOuter = 18.dp
+    val gap = 8.dp
+    val edge = 12.dp
+    val cardPad = 12.dp
 }
 
 /**
@@ -301,7 +301,7 @@ fun GlassPanel(
                 else Modifier
             )
             .clip(shape)
-            .background(T.surfaceBrush)
+            .background(Brush.verticalGradient(listOf(Pal.surfMid.value.copy(alpha = 0.88f), Pal.surfLow.value.copy(alpha = 0.92f))))
             .border(BorderStroke(1.dp, T.hairline), shape)
             .drawWithContent {
                 drawContent()
@@ -355,11 +355,11 @@ fun PillBtn(label: String, primary: Boolean = false, icon: Int? = null, onClick:
         spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
         label = "pill"
     )
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(20.dp)
     Row(
         Modifier
             .scale(scale)
-            .defaultMinSize(48.dp, 48.dp)
+            .defaultMinSize(40.dp, 40.dp)
             .then(
                 if (primary) Modifier.shadow(12.dp, shape, ambientColor = T.acc1, spotColor = T.acc2)
                 else Modifier
@@ -371,16 +371,16 @@ fun PillBtn(label: String, primary: Boolean = false, icon: Int? = null, onClick:
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 onClick()
             }
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (icon != null) {
             Image(
                 painterResource(icon), null,
                 colorFilter = ColorFilter.tint(if (primary) T.onAcc else T.text),
-                modifier = Modifier.size(16.dp)
+                modifier = Modifier.size(14.dp)
             )
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(6.dp))
         }
         Text(label, fontSize = T.label, fontWeight = FontWeight.SemiBold, color = if (primary) T.onAcc else T.text)
     }
@@ -394,7 +394,7 @@ fun IconTap(
     size: Dp = 20.dp,
     onClick: () -> Unit
 ) {
-    Pressable(onClick = onClick, radius = 24.dp, minSize = 48.dp) {
+    Pressable(onClick = onClick, radius = 20.dp, minSize = 40.dp) {
         Image(painterResource(icon), contentDescription, colorFilter = ColorFilter.tint(tint), modifier = Modifier.size(size))
     }
 }

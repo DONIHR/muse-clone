@@ -981,7 +981,7 @@ private fun ChatTab(
                 }
                 Spacer(Modifier.height(14.dp))
                 Text(
-                    "Ada yang bisa saya kerjakan?", fontSize = T.hero,
+                    "Ada yang bisa saya kerjakan?", fontSize = T.title,
                     fontWeight = FontWeight.Bold, color = T.text, textAlign = TextAlign.Center
                 )
                 Text(
@@ -1207,7 +1207,7 @@ private fun SettingsScreen(
         Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             IconTap(R.drawable.ic_ms_close, "kembali", T.text, 18.dp) { onBack() }
             Spacer(Modifier.width(8.dp))
-            Text("Setelan", fontSize = T.hero, fontWeight = FontWeight.Bold, color = T.text)
+            Text("Setelan", fontSize = T.title, fontWeight = FontWeight.Bold, color = T.text)
         }
 
         GlassPanel(Modifier.fillMaxWidth()) {

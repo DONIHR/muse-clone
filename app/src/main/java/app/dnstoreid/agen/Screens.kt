@@ -598,7 +598,7 @@ fun MessageActionSheet(
                         Modifier.size(40.dp).clip(CircleShape).background(Pal.hairlineSoft.value)
                             .border(1.dp, T.hairline, CircleShape),
                         contentAlignment = Alignment.Center
-                    ) { Text(r, fontSize = 18.sp) }
+                    ) { Text(r, fontSize = T.title) }
                 }
             }
         }

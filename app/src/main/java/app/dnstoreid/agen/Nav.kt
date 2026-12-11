@@ -68,30 +68,30 @@ val OTHER_SECTION = listOf(Dest.KONEKTOR)
 @Composable
 private fun SectionLabel(text: String) {
     Text(
-        text, fontSize = T.meta, color = T.text3, letterSpacing = 1.6.sp,
-        fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 14.dp, top = 14.dp, bottom = 8.dp)
+        text, fontSize = T.meta, color = T.text3, letterSpacing = 1.2.sp,
+        fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 12.dp, top = 10.dp, bottom = 5.dp)
     )
 }
 
 @Composable
 private fun DrawerItem(label: String, icon: Int, active: Boolean, onClick: () -> Unit) {
-    Pressable(onClick = onClick, radius = 16.dp, minSize = 48.dp) {
+    Pressable(onClick = onClick, radius = 14.dp, minSize = 40.dp) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(14.dp))
                 .background(if (active) T.accentSoft else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Image(
                 painterResource(icon), label,
                 colorFilter = ColorFilter.tint(if (active) T.acc3 else T.text2),
-                modifier = Modifier.size(21.dp)
+                modifier = Modifier.size(16.dp)
             )
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(10.dp))
             Text(
-                label, fontSize = T.body, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                label, fontSize = T.label, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                 color = if (active) T.text else T.text2
             )
         }
@@ -122,9 +122,9 @@ fun SidePanel(
         Column(
             Modifier
                 .fillMaxHeight()
-                .widthIn(max = 320.dp)
-                .fillMaxWidth(0.86f)
-                .background(Brush.verticalGradient(listOf(Color(0xFF1E293B), Color(0xFF101A33))))
+                .widthIn(max = 300.dp)
+                .fillMaxWidth(0.84f)
+                .background(Brush.verticalGradient(listOf(Pal.surfHigh.value.copy(alpha = 0.92f), Pal.bgMid.value.copy(alpha = 0.96f))))
                 .border(1.dp, T.hairline, RoundedCornerShape(0.dp))
                 .padding(top = 10.dp)
         ) {
@@ -132,7 +132,7 @@ fun SidePanel(
                 Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("MusesAI", fontSize = T.hero, fontWeight = FontWeight.Bold, color = T.text)
+                Text("MusesAI", fontSize = T.title, fontWeight = FontWeight.Bold, color = T.text)
                 Spacer(Modifier.weight(1f))
                 IconTap(R.drawable.ic_ms_close, "tutup panel", T.text2, 18.dp, onClose)
             }
@@ -162,7 +162,7 @@ fun SidePanel(
                     onQuery(it)
                     if (it.isNotBlank()) onPick(Dest.CARI)
                 },
-                placeholder = { Text("Cari", fontSize = T.body, color = T.text3) },
+                placeholder = { Text("Cari", fontSize = T.label, color = T.text3) },
                 leadingIcon = {
                     Image(
                         painterResource(R.drawable.ic_ms_search), null,
@@ -170,7 +170,7 @@ fun SidePanel(
                     )
                 },
                 singleLine = true,
-                textStyle = androidx.compose.ui.text.TextStyle(fontSize = T.body, color = T.text),
+                textStyle = androidx.compose.ui.text.TextStyle(fontSize = T.label, color = T.text),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { onPick(Dest.CARI) }),
                 shape = RoundedCornerShape(24.dp),
