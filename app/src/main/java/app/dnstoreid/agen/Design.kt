@@ -49,6 +49,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
@@ -186,12 +189,17 @@ object T {
     val cardPad = 16.dp
 }
 
-/** Mesh gradient (bab 2.5): beberapa titik warna muted yang melebur, bergerak pelan. */
+/**
+ * Latar "langit malam" (mode gelap): gradasi atas→bawah + blob nebula + bulan
+ * sabit bercorona + bintang kecil (loop 90 titik tetap, sebagian berkelip).
+ * Terang fallback: gradasi biru muda + blob tipis dalam Pal.
+ */
 @Composable
 fun MeshGradient() {
     val t = rememberInfiniteTransition(label = "mesh")
     val a by t.animateFloat(0f, 1f, infiniteRepeatable(tween(34000), RepeatMode.Restart), label = "a")
     val b by t.animateFloat(0f, 1f, infiniteRepeatable(tween(21000), RepeatMode.Reverse), label = "b")
+    val tw by t.animateFloat(0f, 1f, infiniteRepeatable(tween(2400), RepeatMode.Reverse), label = "tw")
     Canvas(Modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
@@ -205,6 +213,69 @@ fun MeshGradient() {
         blob(w * (0.85f - 0.07f * c1), h * (0.30f + 0.04f * b), w * 0.8f, Color(0x3D60A5FA))
         blob(w * (0.35f + 0.05f * c1), h * (0.88f - 0.03f * b), w * 0.95f, Color(0x3D937FDE))
         blob(w * (0.72f + 0.04f * b), h * 0.60f, w * 0.5f, Color(0x26F0ABFC))
+
+        val dark = Pal.bgDeep.value.red + Pal.bgDeep.value.green + Pal.bgDeep.value.blue < 0.6f
+
+        // bola-bola melayang (orb): lingkaran gradasi radial, sebagian berkilau.
+        // posisi tetap + hanyutan sin/cos dari a/b
+        val orbs = listOf(
+            floatArrayOf(0.14f, 0.18f, 0.055f), floatArrayOf(0.88f, 0.10f, 0.04f),
+            floatArrayOf(0.78f, 0.42f, 0.07f), floatArrayOf(0.10f, 0.55f, 0.045f),
+            floatArrayOf(0.92f, 0.74f, 0.06f), floatArrayOf(0.30f, 0.82f, 0.035f),
+            floatArrayOf(0.62f, 0.20f, 0.03f), floatArrayOf(0.52f, 0.66f, 0.028f)
+        )
+        val orbCols = if (dark) listOf(
+            Color(0xFFC4B5FD), Color(0xFF93C5FD), Color(0xFFF0ABFC), Color(0xFF67E8F9)
+        ) else listOf(
+            Color(0xFFA78BFA), Color(0xFF60A5FA), Color(0xFFF0ABFC), Color(0xFF22D3EE)
+        )
+        orbs.forEachIndexed { i, o ->
+            val cx = w * (o[0] + 0.015f * sin(a * 6.2832f + i * 1.7f))
+            val cy = h * (o[1] + 0.012f * cos(b * 6.2832f + i * 2.3f))
+            val r = w * o[2]
+            val col = orbCols[i % orbCols.size]
+            drawCircle(
+                Brush.radialGradient(
+                    listOf(col.copy(alpha = if (dark) 0.5f else 0.32f), col.copy(alpha = 0.14f), Color.Transparent),
+                    center = Offset(cx - r * 0.3f, cy - r * 0.3f), radius = r * 1.6f
+                ), r * 1.6f, Offset(cx, cy)
+            )
+            drawCircle(col.copy(alpha = if (dark) 0.75f else 0.45f), r * 0.55f, Offset(cx, cy))
+        }
+
+        if (dark) {
+            // bintang kecil: 90 titik semi-pseudo-acak tetap, 1/3 berkelip (tw)
+            val star = Color(0xFFFFFFFF)
+            for (i in 0 until 90) {
+                val fx = ((i * 73 + 41) % 97) / 97f
+                val fy = ((i * 149 + 17) % 89) / 89f * 0.92f
+                val r = 1.1f + ((i * 31) % 3) * 0.7f
+                val alpha = when (i % 3) {
+                    0 -> 0.85f
+                    1 -> 0.35f + 0.45f * tw
+                    else -> 0.55f
+                }
+                drawCircle(star.copy(alpha = alpha), r, Offset(w * fx, h * fy))
+                if (i % 9 == 0) { // bintang besar: salib kecil
+                    val cx = w * fx; val cy = h * fy; val s = r * 3.2f
+                    drawLine(star.copy(alpha = alpha * 0.7f), Offset(cx - s, cy), Offset(cx + s, cy), 1.2f)
+                    drawLine(star.copy(alpha = alpha * 0.7f), Offset(cx, cy - s), Offset(cx, cy + s), 1.2f)
+                }
+            }
+            // bulan sabit + corona di kanan atas
+            val mc = Offset(w * 0.80f, h * 0.11f)
+            val mr = w * 0.085f
+            drawCircle(
+                Brush.radialGradient(listOf(Color(0x33FDE68A), Color.Transparent), mc, mr * 3.2f),
+                mr * 3.2f, mc
+            )
+            drawCircle(Color(0xFFFDE68A), mr, mc)
+            drawContext.canvas.save()
+            drawContext.canvas.clipRect(mc.x - mr * 1.05f, mc.y - mr * 1.05f, mc.x + mr * 1.05f, mc.y + mr * 1.05f)
+            drawCircle(T.bgMid, mr * 0.92f, Offset(mc.x + mr * 0.55f, mc.y - mr * 0.18f))
+            drawContext.canvas.restore()
+        }
+
         drawRect(
             Brush.linearGradient(
                 listOf(Color.Transparent, Color(0x12FFFFFF), Color.Transparent),

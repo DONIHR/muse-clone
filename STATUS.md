@@ -61,6 +61,7 @@ TAPI: model dari provider sendiri (base URL + API key), semua dijalankan di HP
       `scripts/emu_test.sh`, TCG lambat). Hasil: shot_agen.png
 - [x] v5 (11 Des 2026): Muse murni — drawer saja (FloatingNav dihapus), ikon lama diganti Material Symbols (6 ikon baru: language/web/touch_app/keyboard/close/open_in_full), 8 ikon rusak format `d=` diperbaiki (crash Galeri), mode Terang/Gelap/Sistem jalan (palet `Pal`+`applyMode`), gradle wrapper 8.9 ditambah.
 - [x] Uji emulator v5: chat, drawer TAB/LAINNYA+Cari, Kabar, Galeri (+Sasaran), Setelan+Tampilan Terang/Gelap — terverifikasi screenshot+UI dump, tanpa crash (setelah fix ikon).
+- [x] v6 (11 Des 2026): latar langit malam mode gelap — gradasi + bulan sabit bercorona + 90 bintang kecil (berkelip) + 8 orb melayang di `MeshGradient`; Terang tetap gradasi biru muda.
 - [ ] Uji sungguhan dengan provider user (butuh base URL + key)
 - [ ] Repo git + push (belum ada remote/token di server)
 
