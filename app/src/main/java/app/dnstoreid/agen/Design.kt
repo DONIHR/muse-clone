@@ -5,7 +5,6 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
@@ -29,7 +28,6 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,7 +36,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -71,30 +71,87 @@ import kotlin.math.sin
  *  - satu warna aksen utama (violet→biru), blur/glow hanya pada elemen melayang
  *  - tipografi kontras: judul 22sp Bold, isi 14sp, label 12.5sp, meta 11sp
  */
+/**
+ * Palet mutable: mode Terang/Gelap/Sistem mengganti nilai di sini, seluruh UI
+ * membaca ulang. Default = gelap (diatur lewat [applyMode]).
+ */
+object Pal {
+    var bgDeep = mutableStateOf(Color(0xFF0A0F1E))
+    var bgMid = mutableStateOf(Color(0xFF101A33))
+    var bgTop = mutableStateOf(Color(0xFF16203A))
+    var surfLow = mutableStateOf(Color(0xFF16203A))
+    var surfMid = mutableStateOf(Color(0xFF1E293B))
+    var surfHigh = mutableStateOf(Color(0xFF26324A))
+    var hairline = mutableStateOf(Color(0x1FFFFFFF))
+    var hairlineSoft = mutableStateOf(Color(0x14FFFFFF))
+    var scrim = mutableStateOf(Color(0xB3070B16))
+    var text = mutableStateOf(Color(0xFFF5F7FC))
+    var text2 = mutableStateOf(Color(0xFFBCC3D6))
+    var text3 = mutableStateOf(Color(0xFF8F97AD))
+    var onAcc = mutableStateOf(Color(0xFF0A0A16))
+    var shimmerBase = mutableStateOf(Color(0x1FFFFFFF))
+    var shimmerHi = mutableStateOf(Color(0x40FFFFFF))
+    var topEdgeHi = mutableStateOf(Color(0x1AFFFFFF))
+    var bannerBg1 = mutableStateOf(Color(0xF226324A))
+    var bannerBg2 = mutableStateOf(Color(0xF216203A))
+    var fadeEnd = mutableStateOf(Color(0xCC0A0F1E))
+    var chipFill = mutableStateOf(Color(0x14FFFFFF))
+}
+
+/** mode: 0=Sistem, 1=Terang, lainnya=Gelap. */
+fun applyMode(mode: Int, systemDark: Boolean) {
+    val dark = if (mode == 0) systemDark else mode != 1
+    if (dark) {
+        Pal.bgDeep.value = Color(0xFF0A0F1E); Pal.bgMid.value = Color(0xFF101A33)
+        Pal.bgTop.value = Color(0xFF16203A); Pal.surfLow.value = Color(0xFF16203A)
+        Pal.surfMid.value = Color(0xFF1E293B); Pal.surfHigh.value = Color(0xFF26324A)
+        Pal.hairline.value = Color(0x1FFFFFFF); Pal.hairlineSoft.value = Color(0x14FFFFFF)
+        Pal.scrim.value = Color(0xB3070B16)
+        Pal.text.value = Color(0xFFF5F7FC); Pal.text2.value = Color(0xFFBCC3D6); Pal.text3.value = Color(0xFF8F97AD)
+        Pal.onAcc.value = Color(0xFF0A0A16)
+        Pal.shimmerBase.value = Color(0x1FFFFFFF); Pal.shimmerHi.value = Color(0x40FFFFFF)
+        Pal.topEdgeHi.value = Color(0x1AFFFFFF)
+        Pal.bannerBg1.value = Color(0xF226324A); Pal.bannerBg2.value = Color(0xF216203A)
+        Pal.fadeEnd.value = Color(0xCC0A0F1E); Pal.chipFill.value = Color(0x14FFFFFF)
+    } else {
+        Pal.bgDeep.value = Color(0xFFF4F6FB); Pal.bgMid.value = Color(0xFFE9EEF8)
+        Pal.bgTop.value = Color(0xFFFFFFFF); Pal.surfLow.value = Color(0xFFFFFFFF)
+        Pal.surfMid.value = Color(0xFFF0F3FA); Pal.surfHigh.value = Color(0xFFE2E9F5)
+        Pal.hairline.value = Color(0xFFC3CEDF); Pal.hairlineSoft.value = Color(0xFFD5DEEC)
+        Pal.scrim.value = Color(0xB3FFFFFF)
+        Pal.text.value = Color(0xFF16203A); Pal.text2.value = Color(0xFF42506B); Pal.text3.value = Color(0xFF6B7A94)
+        Pal.onAcc.value = Color(0xFFFFFFFF)
+        Pal.shimmerBase.value = Color(0xFFDCE4F2); Pal.shimmerHi.value = Color(0xA6FFFFFF)
+        Pal.topEdgeHi.value = Color(0x66FFFFFF)
+        Pal.bannerBg1.value = Color(0xFFFFFFFF); Pal.bannerBg2.value = Color(0xFFF0F3FA)
+        Pal.fadeEnd.value = Color(0xCCF4F6FB); Pal.chipFill.value = Color(0xFFD5DEEC)
+    }
+}
+
 object T {
     // --- permukaan (tonal stepping, makin tinggi makin terang) ---
-    val bgDeep = Color(0xFF0A0F1E)
-    val bgMid = Color(0xFF101A33)
-    val bgTop = Color(0xFF16203A)
-    val surfLow = Color(0xFF16203A)
-    val surfMid = Color(0xFF1E293B)
-    val surfHigh = Color(0xFF26324A)
-    val hairline = Color(0x1FFFFFFF)      // 12% putih
-    val hairlineSoft = Color(0x14FFFFFF)  // 8% putih
-    val scrim = Color(0xB3070B16)
+    val bgDeep: Color get() = Pal.bgDeep.value
+    val bgMid: Color get() = Pal.bgMid.value
+    val bgTop: Color get() = Pal.bgTop.value
+    val surfLow: Color get() = Pal.surfLow.value
+    val surfMid: Color get() = Pal.surfMid.value
+    val surfHigh: Color get() = Pal.surfHigh.value
+    val hairline: Color get() = Pal.hairline.value      // hairline sepermukaan
+    val hairlineSoft: Color get() = Pal.hairlineSoft.value
+    val scrim: Color get() = Pal.scrim.value
 
     // --- satu aksen utama + status ---
     val acc1 = Color(0xFFA78BFA)
     val acc2 = Color(0xFF60A5FA)
     val acc3 = Color(0xFF22D3EE)
-    val onAcc = Color(0xFF0A0A16)
+    val onAcc: Color get() = Pal.onAcc.value
     val warn = Color(0xFFF5A524)
     val ok = Color(0xFF34D399)
     val err = Color(0xFFF87171)
 
-    val text = Color(0xFFF5F7FC)
-    val text2 = Color(0xFFBCC3D6)
-    val text3 = Color(0xFF8F97AD)
+    val text: Color get() = Pal.text.value
+    val text2: Color get() = Pal.text2.value
+    val text3: Color get() = Pal.text3.value
 
     // --- tipografi (bab 3 panduan) ---
     val hero = 22.sp
@@ -105,19 +162,20 @@ object T {
 
     val accent = Brush.linearGradient(listOf(acc1, acc2))
     val accentSoft = Brush.linearGradient(listOf(Color(0x4DA78BFA), Color(0x2E22D3EE)))
-    val surfaceBrush = Brush.verticalGradient(listOf(surfMid, surfLow))
+    val surfaceBrush: Brush get() = Brush.verticalGradient(listOf(surfMid, surfLow))
+    val bannerBrush: Brush get() = Brush.verticalGradient(listOf(Pal.bannerBg1.value, Pal.bannerBg2.value))
 
     // alias supaya pemanggilan lama tetap sah (satu aksen + warna status)
-    val ink = bgDeep
+    val ink: Color get() = bgDeep
     val violet = acc1
     val cyan = acc3
     val mint = ok
     val amber = warn
     val danger = err
-    val glassHi = hairline
-    val glassLo = hairlineSoft
-    val lineHi = hairline
-    val lineLo = hairlineSoft
+    val glassHi: Color get() = hairline
+    val glassLo: Color get() = hairlineSoft
+    val lineHi: Color get() = hairline
+    val lineLo: Color get() = hairlineSoft
 
     /** Rumus sudut konsentris: R_dalam = R_luar − Padding. */
     fun inner(outer: Dp, padding: Dp): Dp = (outer - padding).coerceAtLeast(0.dp)
@@ -177,7 +235,7 @@ fun GlassPanel(
             .drawWithContent {
                 drawContent()
                 drawRect(
-                    Brush.verticalGradient(listOf(Color(0x1AFFFFFF), Color.Transparent)),
+                    Brush.verticalGradient(listOf(Pal.topEdgeHi.value, Color.Transparent)),
                     size = androidx.compose.ui.geometry.Size(size.width, 1.5f)
                 )
             },
@@ -237,7 +295,7 @@ fun PillBtn(label: String, primary: Boolean = false, icon: Int? = null, onClick:
             )
             .clip(shape)
             .background(if (primary) T.accent else T.surfaceBrush)
-            .border(1.dp, if (primary) Color(0x40FFFFFF) else T.hairline, shape)
+            .border(1.dp, T.hairline, shape)
             .clickable(interactionSource = inter, indication = null) {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 onClick()
@@ -290,7 +348,7 @@ fun Waveform(color: Color = T.acc3, bars: Int = 5) {
 
 /** Skeleton shimmer (bab 2.3 / 4.5): kilau diagonal menyapu di atas blok abu-abu. */
 @Composable
-fun ShimmerBox(modifier: Modifier = Modifier, radius: Dp = 12.dp, base: Color = Color(0x1FFFFFFF)) {
+fun ShimmerBox(modifier: Modifier = Modifier, radius: Dp = 12.dp, base: Color = Pal.shimmerBase.value) {
     val t = rememberInfiniteTransition(label = "shimmer")
     val x by t.animateFloat(-1.2f, 2.2f, infiniteRepeatable(tween(1500, easing = LinearEasing)), label = "x")
     Box(
@@ -301,7 +359,7 @@ fun ShimmerBox(modifier: Modifier = Modifier, radius: Dp = 12.dp, base: Color = 
                 drawContent()
                 drawRect(
                     Brush.linearGradient(
-                        listOf(Color.Transparent, Color(0x40FFFFFF), Color.Transparent),
+                        listOf(Color.Transparent, Pal.shimmerHi.value, Color.Transparent),
                         start = Offset(size.width * x, 0f),
                         end = Offset(size.width * (x + 0.7f), size.height)
                     )
@@ -347,50 +405,6 @@ fun StatusDot(color: Color, pulse: Boolean) {
     }
 }
 
-/** Floating bar kapsul (panduan bab 1.3) berisi 5 tujuan TAB milik Muse. */
-@Composable
-fun FloatingNav(current: Dest, onPick: (Dest) -> Unit) {
-    val shape = RoundedCornerShape(28.dp)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(horizontal = 8.dp, vertical = 10.dp)
-            .shadow(18.dp, shape, ambientColor = Color(0x66000000), spotColor = T.scrim)
-            .clip(shape)
-            .background(Brush.verticalGradient(listOf(Color(0xE626324A), Color(0xE616203A))))
-            .border(1.dp, Color(0x40FFFFFF), shape)
-            .padding(horizontal = 4.dp, vertical = 5.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        TAB_SECTION.forEach { d ->
-            val active = d == current
-            val extra by animateDpAsState(if (active) 26.dp else 0.dp, spring(), label = "wide")
-            val a by animateFloatAsState(if (active) 1f else 0f, tween(200), label = "nav")
-            Pressable(onClick = { onPick(d) }, radius = 24.dp, minSize = 48.dp) {
-                Row(
-                    Modifier
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(if (active) T.accentSoft else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
-                        .padding(horizontal = 9.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Image(
-                        painterResource(d.icon), d.label,
-                        colorFilter = ColorFilter.tint(if (active) T.text else T.text3),
-                        modifier = Modifier.size(23.dp).scale(1f + 0.1f * a)
-                    )
-                    if (extra > 0.dp) {
-                        Spacer(Modifier.width(extra))
-                        Text(d.label, fontSize = T.meta, fontWeight = FontWeight.SemiBold, color = T.text)
-                    }
-                }
-            }
-        }
-    }
-}
-
 /** Banner status bertema sendiri (bukan Toast), glass + garis aksen. */
 @Composable
 fun FloatingBanner(text: String, accent: Color = T.acc3, onDismiss: () -> Unit) {
@@ -398,7 +412,7 @@ fun FloatingBanner(text: String, accent: Color = T.acc3, onDismiss: () -> Unit) 
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(Brush.verticalGradient(listOf(Color(0xF226324A), Color(0xF216203A))))
+            .background(T.bannerBrush)
             .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
             .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -406,6 +420,6 @@ fun FloatingBanner(text: String, accent: Color = T.acc3, onDismiss: () -> Unit) 
         StatusDot(accent, true)
         Spacer(Modifier.width(10.dp))
         Text(text, fontSize = T.meta, color = T.text, maxLines = 2, modifier = Modifier.weight(1f))
-        IconTap(R.drawable.ic_close, "tutup pesan", T.text3, 15.dp, onDismiss)
+        IconTap(R.drawable.ic_ms_close, "tutup pesan", T.text3, 15.dp, onDismiss)
     }
 }

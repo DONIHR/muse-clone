@@ -71,7 +71,7 @@ private fun PageHead(title: String, sub: String, icon: Int) {
 private fun InputBox(value: String, hint: String, onChange: (String) -> Unit, modifier: Modifier) {
     Box(
         modifier.clip(RoundedCornerShape(16.dp))
-            .background(Color(0x14FFFFFF))
+            .background(Pal.chipFill.value)
             .border(1.dp, T.hairlineSoft, RoundedCornerShape(16.dp))
             .padding(horizontal = 13.dp, vertical = 14.dp)
     ) {
@@ -155,9 +155,9 @@ fun KabarTab(
 // ---------------------------------------------------------------- IDE
 
 @Composable
-fun IdeTab(ideas: List<Idea>, onUse: (String) -> Unit) {
+fun IdeTab(ideas: List<Idea>, onUse: (String) -> Unit, onOpen: (Idea) -> Unit) {
     Column(Modifier.fillMaxSize()) {
-        PageHead("Ide", "pilih satu untuk dikerjakan agen", R.drawable.ic_ms_lightbulb)
+        PageHead("Ide", "ketuk untuk detail, panah untuk langsung kerjakan", R.drawable.ic_ms_lightbulb)
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth(),
             contentPadding = PaddingValues(bottom = 112.dp),
@@ -165,24 +165,28 @@ fun IdeTab(ideas: List<Idea>, onUse: (String) -> Unit) {
         ) {
             items(ideas) { idea ->
                 GlassPanel(Modifier.fillMaxWidth().padding(horizontal = T.edge), radius = 22.dp) {
-                    Pressable(onClick = { onUse(idea.title + ". " + idea.body) }, radius = 22.dp, minSize = 48.dp) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(T.cardPad),
-                            verticalAlignment = Alignment.CenterVertically
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Pressable(
+                            onClick = { onOpen(idea) }, radius = 22.dp, minSize = 48.dp,
+                            modifier = Modifier.weight(1f)
                         ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(idea.title, fontSize = T.label, fontWeight = FontWeight.SemiBold, color = T.text)
-                                Text(
-                                    idea.body, fontSize = T.meta, color = T.text2,
-                                    modifier = Modifier.padding(top = 4.dp)
-                                )
+                            Row(
+                                Modifier.fillMaxWidth().padding(T.cardPad),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(idea.title, fontSize = T.label, fontWeight = FontWeight.SemiBold, color = T.text)
+                                    Text(
+                                        idea.body, fontSize = T.meta, color = T.text2,
+                                        modifier = Modifier.padding(top = 4.dp)
+                                    )
+                                }
                             }
-                            Spacer(Modifier.width(10.dp))
-                            Image(
-                                painterResource(R.drawable.ic_ms_chevron_right), null,
-                                colorFilter = ColorFilter.tint(T.text3), modifier = Modifier.size(18.dp)
-                            )
                         }
+                        IconTap(R.drawable.ic_ms_play_arrow, "kerjakan ide", T.acc3, 18.dp) {
+                            onUse(idea.title + ". " + idea.body)
+                        }
+                        Spacer(Modifier.width(4.dp))
                     }
                 }
             }
@@ -190,113 +194,34 @@ fun IdeTab(ideas: List<Idea>, onUse: (String) -> Unit) {
     }
 }
 
-// ---------------------------------------------------------------- SASARAN (goals)
+// ---------------------------------------------------------------- SASARAN + GALERI (satu layar dua sub-tab; Muse: HatchLibraryTabScreen + ARTIFACTS_TAB_INDEX)
 
 @Composable
-fun SasaranTab(
-    goals: List<Goal>,
-    onAdd: (String) -> Unit,
-    onToggle: (Int) -> Unit,
+fun GaleriPane(
+    items: List<Artifact>,
+    grid: Boolean,
+    onMode: (Boolean) -> Unit,
+    onOpen: (Artifact) -> Unit,
     onDelete: (Int) -> Unit
 ) {
-    var draft by remember { mutableStateOf("") }
-    val aktif = goals.withIndex().filter { !it.value.done }
-    val selesai = goals.withIndex().filter { it.value.done }
-
     Column(Modifier.fillMaxSize()) {
-        PageHead("Sasaran", "${selesai.size} dari ${goals.size} selesai", R.drawable.ic_ms_track_changes)
-        Row(Modifier.fillMaxWidth().padding(horizontal = T.edge), verticalAlignment = Alignment.CenterVertically) {
-            InputBox(draft, "sasaran baru…", { draft = it }, Modifier.weight(1f))
-            Spacer(Modifier.width(8.dp))
-            PillBtn("Tambah", true, R.drawable.ic_ms_add) {
-                if (draft.isNotBlank()) {
-                    onAdd(draft.trim())
-                    draft = ""
-                }
-            }
-        }
-        if (goals.isNotEmpty()) {
-            Box(
-                Modifier.fillMaxWidth().padding(horizontal = T.edge, vertical = 12.dp)
-                    .height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color(0x1FFFFFFF))
-            ) {
-                Box(
-                    Modifier.fillMaxWidth(selesai.size.toFloat() / goals.size)
-                        .height(6.dp).clip(RoundedCornerShape(3.dp)).background(T.accent)
-                )
-            }
-        }
-        LazyColumn(
-            Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(top = 4.dp, bottom = 112.dp),
-            verticalArrangement = Arrangement.spacedBy(T.gap)
-        ) {
-            if (goals.isEmpty()) item {
-                EmptyNote("Belum ada sasaran. Tambahkan satu di atas — sama seperti tab Sasaran di Muse, sasaran bisa dicentang dan dihapus.")
-            }
-            if (aktif.isNotEmpty()) item {
-                Text(
-                    "SASARAN", fontSize = T.meta, color = T.text3, letterSpacing = 1.4.sp,
-                    modifier = Modifier.padding(start = T.edge, top = 4.dp, bottom = 2.dp)
-                )
-            }
-            items(aktif) { pair ->
-                GoalRow(pair.index, pair.value, onToggle = { onToggle(pair.index) }, onDelete = { onDelete(pair.index) })
-            }
-            if (selesai.isNotEmpty()) item {
-                Text(
-                    "SELESAI", fontSize = T.meta, color = T.text3, letterSpacing = 1.4.sp,
-                    modifier = Modifier.padding(start = T.edge, top = 10.dp, bottom = 2.dp)
-                )
-            }
-            items(selesai) { pair ->
-                GoalRow(pair.index, pair.value, onToggle = { onToggle(pair.index) }, onDelete = { onDelete(pair.index) })
-            }
-        }
-    }
-}
-
-@Composable
-private fun GoalRow(index: Int, g: Goal, onToggle: () -> Unit, onDelete: () -> Unit) {
-    GlassPanel(
-        Modifier.fillMaxWidth().padding(horizontal = T.edge),
-        radius = 20.dp,
-        glow = if (g.done) T.ok.copy(alpha = 0.25f) else null
-    ) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 6.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+            Modifier.fillMaxWidth().padding(horizontal = T.edge, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Pressable(onClick = onToggle, radius = 16.dp, minSize = 48.dp) {
-                Box(
-                    Modifier.size(22.dp).clip(RoundedCornerShape(8.dp))
-                        .background(if (g.done) T.accent else Brush.linearGradient(listOf(T.hairlineSoft, T.hairlineSoft)))
-                        .border(1.dp, if (g.done) Color.Transparent else T.hairline, RoundedCornerShape(8.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (g.done) Image(
-                        painterResource(R.drawable.ic_ms_check_circle), null,
-                        colorFilter = ColorFilter.tint(T.onAcc), modifier = Modifier.size(13.dp)
-                    )
-                }
-            }
-            Spacer(Modifier.width(8.dp))
             Text(
-                g.title, fontSize = T.body, color = if (g.done) T.text2 else T.text,
-                modifier = Modifier.weight(1f).padding(vertical = 12.dp)
+                "artefak dan hasil kerja agen", fontSize = T.meta, color = T.text2,
+                modifier = Modifier.weight(1f)
             )
-            IconTap(R.drawable.ic_ms_close, "hapus sasaran", T.text3, 15.dp, onDelete)
+            IconTap(
+                R.drawable.ic_ms_grid_view, "tampilan grid", if (grid) T.acc3 else T.text3, 17.dp
+            ) { onMode(true) }
+            Spacer(Modifier.width(10.dp))
+            IconTap(
+                R.drawable.ic_ms_view_list, "tampilan daftar", if (!grid) T.acc3 else T.text3, 17.dp
+            ) { onMode(false) }
         }
-    }
-}
-
-// ---------------------------------------------------------------- GALERI (artifacts)
-
-@Composable
-fun GaleriTab(items: List<Artifact>, onDelete: (Int) -> Unit, onOpen: (Artifact) -> Unit) {
-    Column(Modifier.fillMaxSize()) {
-        PageHead("Galeri", "artefak dan hasil kerja agen", R.drawable.ic_ms_photo_library)
-        LazyVerticalGrid(
+        if (grid) LazyVerticalGrid(
             columns = GridCells.Fixed(2),
             modifier = Modifier.weight(1f).fillMaxWidth(),
             contentPadding = PaddingValues(start = T.edge, end = T.edge, bottom = 112.dp),
@@ -328,10 +253,50 @@ fun GaleriTab(items: List<Artifact>, onDelete: (Int) -> Unit, onOpen: (Artifact)
                             overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp)
                         )
                         Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            IconTap(R.drawable.ic_ms_chevron_right, "buka di obrolan", T.acc3, 16.dp) { onOpen(a) }
+                            IconTap(R.drawable.ic_ms_chevron_right, "buka artefak", T.acc3, 16.dp) { onOpen(a) }
                             Spacer(Modifier.weight(1f))
                             IconTap(R.drawable.ic_ms_close, "hapus artefak", T.text3, 14.dp) { onDelete(i) }
                         }
+                    }
+                }
+            }
+        } else LazyColumn(
+            Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(bottom = 112.dp),
+            verticalArrangement = Arrangement.spacedBy(T.gap)
+        ) {
+            if (items.isEmpty()) item {
+                EmptyNote("Belum ada artefak. Hasil kerja agen akan muncul di sini.")
+            }
+            items(items.withIndex().toList()) { pair ->
+                val (i, a) = pair
+                GlassPanel(Modifier.fillMaxWidth().padding(horizontal = T.edge), radius = 20.dp) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = T.cardPad, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            Modifier.size(34.dp).clip(RoundedCornerShape(12.dp)).background(T.accentSoft),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(
+                                painterResource(a.icon), null,
+                                colorFilter = ColorFilter.tint(T.acc3), modifier = Modifier.size(17.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(11.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                a.title, fontSize = T.body, color = T.text,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                a.body, fontSize = T.meta, color = T.text2,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        IconTap(R.drawable.ic_ms_chevron_right, "buka artefak", T.acc3, 16.dp) { onOpen(a) }
+                        IconTap(R.drawable.ic_ms_close, "hapus artefak", T.text3, 14.dp) { onDelete(i) }
                     }
                 }
             }
@@ -343,13 +308,9 @@ fun GaleriTab(items: List<Artifact>, onDelete: (Int) -> Unit, onOpen: (Artifact)
 
 @Composable
 fun KonektorTab(
-    conns: List<Connection>, spaces: List<Space>,
-    onToggle: (Int) -> Unit, onAdd: (String, String) -> Unit, onDelete: (Int) -> Unit
+    conns: List<Connection>, spaces: List<Space>, activityCount: Int,
+    onMenu: (Int) -> Unit, onAdd: () -> Unit, onActivity: () -> Unit, onSpaceMenu: (Int) -> Unit
 ) {
-    var showAdd by remember { mutableStateOf(false) }
-    var name by remember { mutableStateOf("") }
-    var handle by remember { mutableStateOf("") }
-
     Column(Modifier.fillMaxSize()) {
         PageHead("Konektor", "orang & ruang yang tersambung", R.drawable.ic_ms_hub)
         LazyColumn(
@@ -358,41 +319,23 @@ fun KonektorTab(
             verticalArrangement = Arrangement.spacedBy(T.gap)
         ) {
             item {
-                Row(Modifier.fillMaxWidth().padding(horizontal = T.edge), verticalAlignment = Alignment.CenterVertically) {
-                    PillBtn(if (showAdd) "Tutup" else "Tambah koneksi", !showAdd, R.drawable.ic_ms_add) {
-                        showAdd = !showAdd
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    Text("Koneksi Muse memakai akun pr.social; di sini disimpan lokal", fontSize = T.meta, color = T.text3)
-                }
-            }
-            if (showAdd) item {
-                GlassPanel(Modifier.fillMaxWidth().padding(horizontal = T.edge)) {
-                    Column(Modifier.padding(T.cardPad)) {
-                        InputBox(name, "nama", { name = it }, Modifier.fillMaxWidth())
-                        Spacer(Modifier.height(8.dp))
-                        InputBox(handle, "@nama-pengguna", { handle = it }, Modifier.fillMaxWidth())
-                        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.End) {
-                            PillBtn("Simpan", true, R.drawable.ic_ms_check_circle) {
-                                if (name.isNotBlank()) {
-                                    onAdd(name.trim(), handle.trim())
-                                    name = ""
-                                    handle = ""
-                                    showAdd = false
-                                }
-                            }
-                        }
-                    }
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = T.edge),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    PillBtn("Tambah koneksi", true, R.drawable.ic_ms_person_add) { onAdd() }
+                    Spacer(Modifier.width(8.dp))
+                    PillBtn("Aktivitas ($activityCount)", false, R.drawable.ic_ms_history) { onActivity() }
                 }
             }
             if (conns.isEmpty()) item {
-                EmptyNote("Belum ada koneksi. Tambahkan orang yang ingin kamu hubungkan — di Muse ini memakai akun pr.social, di sini data disimpan di HP.")
+                EmptyNote("Belum ada koneksi. Di Muse koneksi dibuat lewat akun pr.social; di sini data koneksi disimpan lokal di HP, lengkap dengan izin per orang.")
             }
             items(conns.withIndex().toList()) { pair ->
                 val (i, c) = pair
                 GlassPanel(Modifier.fillMaxWidth().padding(horizontal = T.edge), radius = 20.dp) {
                     Row(
-                        Modifier.fillMaxWidth().padding(start = T.cardPad, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                        Modifier.fillMaxWidth().padding(start = T.cardPad, end = 4.dp, top = 6.dp, bottom = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
@@ -408,31 +351,42 @@ fun KonektorTab(
                         Column(Modifier.weight(1f)) {
                             Text(c.name, fontSize = T.body, color = T.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
-                                c.handle.ifBlank { "belum ada nama pengguna" }, fontSize = T.meta,
-                                color = T.text2, maxLines = 1, overflow = TextOverflow.Ellipsis
+                                (c.handle.ifBlank { "belum ada nama pengguna" }) + " · izin ${c.perm}",
+                                fontSize = T.meta, color = T.text2, maxLines = 1, overflow = TextOverflow.Ellipsis
                             )
                         }
-                        PillBtn(if (c.connected) "Tersambung" else "Sambungkan", !c.connected) { onToggle(i) }
-                        IconTap(R.drawable.ic_ms_close, "hapus koneksi", T.text3, 14.dp) { onDelete(i) }
+                        Box(
+                            Modifier.clip(RoundedCornerShape(10.dp))
+                                .background(if (c.connected) T.ok.copy(alpha = 0.18f) else Pal.chipFill.value)
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                if (c.connected) "tersambung" else "belum", fontSize = T.meta,
+                                color = if (c.connected) T.ok else T.text3
+                            )
+                        }
+                        IconTap(R.drawable.ic_ms_more_vert, "menu koneksi", T.text3, 17.dp) { onMenu(i) }
                     }
                 }
             }
-            if (spaces.isNotEmpty()) item {
-                Text(
-                    "RUANG", fontSize = T.meta, color = T.text3, letterSpacing = 1.4.sp,
-                    modifier = Modifier.padding(start = T.edge, top = 10.dp)
-                )
-            }
-            items(spaces) { s ->
+            if (spaces.isNotEmpty()) item { SectionCap("RUANG") }
+            items(spaces.withIndex().toList()) { pair ->
+                val (i, s) = pair
                 GlassPanel(Modifier.fillMaxWidth().padding(horizontal = T.edge), radius = 20.dp) {
-                    Row(Modifier.padding(T.cardPad), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = T.cardPad, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Image(
-                            painterResource(R.drawable.ic_ms_group_add), null,
+                            painterResource(R.drawable.ic_ms_group), null,
                             colorFilter = ColorFilter.tint(T.acc1), modifier = Modifier.size(18.dp)
                         )
                         Spacer(Modifier.width(10.dp))
-                        Text(s.name, fontSize = T.body, color = T.text, modifier = Modifier.weight(1f))
-                        Text("ruang", fontSize = T.meta, color = T.text3)
+                        Column(Modifier.weight(1f)) {
+                            Text(s.name, fontSize = T.body, color = T.text)
+                            Text("status: ${s.status.lowercase()}", fontSize = T.meta, color = T.text3)
+                        }
+                        IconTap(R.drawable.ic_ms_more_vert, "menu ruang", T.text3, 17.dp) { onSpaceMenu(i) }
                     }
                 }
             }

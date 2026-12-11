@@ -175,7 +175,7 @@ fun SidePanel(
                 keyboardActions = KeyboardActions(onSearch = { onPick(Dest.CARI) }),
                 shape = RoundedCornerShape(24.dp),
                 colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Color(0x1FFFFFFF), unfocusedContainerColor = Color(0x14FFFFFF),
+                    focusedContainerColor = Pal.hairlineSoft.value, unfocusedContainerColor = Pal.chipFill.value,
                     focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
                     cursorColor = T.acc3, focusedTextColor = T.text, unfocusedTextColor = T.text
                 ),
@@ -224,7 +224,7 @@ fun CreateSpaceDialog(onCreate: (String) -> Unit, onDismiss: () -> Unit) {
             textStyle = androidx.compose.ui.text.TextStyle(fontSize = T.body, color = T.text),
             shape = RoundedCornerShape(14.dp),
             colors = TextFieldDefaults.colors(
-                focusedContainerColor = Color(0x14FFFFFF), unfocusedContainerColor = Color(0x14FFFFFF),
+                focusedContainerColor = Pal.chipFill.value, unfocusedContainerColor = Pal.chipFill.value,
                 focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
                 cursorColor = T.acc3, focusedTextColor = T.text, unfocusedTextColor = T.text
             ),

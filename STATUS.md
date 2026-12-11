@@ -59,8 +59,10 @@ TAPI: model dari provider sendiri (base URL + API key), semua dijalankan di HP
       kartu Browser + Ambil alih tampil, kelima ikon nav terlihat, tanpa crash.
 - [ ] Uji jalan di emulator (system-image android-29 tersedia; TANPA KVM → pakai
       `scripts/emu_test.sh`, TCG lambat). Hasil: shot_agen.png
+- [x] v5 (11 Des 2026): Muse murni — drawer saja (FloatingNav dihapus), ikon lama diganti Material Symbols (6 ikon baru: language/web/touch_app/keyboard/close/open_in_full), 8 ikon rusak format `d=` diperbaiki (crash Galeri), mode Terang/Gelap/Sistem jalan (palet `Pal`+`applyMode`), gradle wrapper 8.9 ditambah.
+- [x] Uji emulator v5: chat, drawer TAB/LAINNYA+Cari, Kabar, Galeri (+Sasaran), Setelan+Tampilan Terang/Gelap — terverifikasi screenshot+UI dump, tanpa crash (setelah fix ikon).
 - [ ] Uji sungguhan dengan provider user (butuh base URL + key)
-- [ ] Repo git + push (menunggu /root/.github-token)
+- [ ] Repo git + push (belum ada remote/token di server)
 
 ## Catatan desain (selera user)
 Gelap + gradien, teks kecil, kartu rapat, animasi halus, tanpa emoji, tanpa card
