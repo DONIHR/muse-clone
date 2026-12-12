@@ -112,78 +112,81 @@ fun SidePanel(
     onCreateSpace: () -> Unit,
     onClose: () -> Unit
 ) {
-    AnimatedVisibility(visible = open, enter = fadeIn(), exit = fadeOut()) {
-        Box(
-            Modifier.fillMaxSize().background(T.scrim).clickable(onClick = onClose)
-        )
-    }
-    AnimatedVisibility(
-        visible = open,
-        enter = slideInHorizontally { -it },
-        exit = slideOutHorizontally { -it }
-    ) {
-        Column(
-            Modifier
-                .fillMaxHeight()
-                .widthIn(max = 300.dp)
-                .fillMaxWidth(0.84f)
-                .background(Brush.verticalGradient(listOf(Pal.surfHigh.value.copy(alpha = 0.82f), Pal.bgMid.value.copy(alpha = 0.90f))))
-                .border(1.dp, T.hairline, RoundedCornerShape(0.dp))
-                .padding(top = 10.dp)
-        ) {
-            Row(
-                Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("MusesAI", fontSize = T.title, fontWeight = FontWeight.Bold, color = T.text)
-                Spacer(Modifier.weight(1f))
-                IconTap(R.drawable.ic_ms_close, "tutup panel", T.text2, 18.dp, onClose)
-            }
-
-            SectionLabel("TAB")
-            TAB_SECTION.forEach { d ->
-                Box(Modifier.padding(horizontal = 8.dp)) {
-                    DrawerItem(d.label, d.icon, d == current) { onPick(d) }
-                }
-            }
-
-            SectionLabel("LAINNYA")
-            OTHER_SECTION.forEach { d ->
-                Box(Modifier.padding(horizontal = 8.dp)) {
-                    DrawerItem(d.label, d.icon, d == current) { onPick(d) }
-                }
-            }
-            Box(Modifier.padding(horizontal = 8.dp)) {
-                DrawerItem("Buat ruang", R.drawable.ic_ms_group_add, false, onCreateSpace)
-            }
-
-            Spacer(Modifier.weight(1f))
-
-            TextField(
-                value = query,
-                onValueChange = {
-                    onQuery(it)
-                    if (it.isNotBlank()) onPick(Dest.CARI)
-                },
-                placeholder = { Text("Cari", fontSize = T.label, color = T.text3) },
-                leadingIcon = {
-                    Image(
-                        painterResource(R.drawable.ic_ms_search), null,
-                        colorFilter = ColorFilter.tint(T.text3), modifier = Modifier.size(18.dp)
-                    )
-                },
-                singleLine = true,
-                textStyle = androidx.compose.ui.text.TextStyle(fontSize = T.label, color = T.text),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { onPick(Dest.CARI) }),
-                shape = RoundedCornerShape(24.dp),
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Pal.hairlineSoft.value, unfocusedContainerColor = Pal.chipFill.value,
-                    focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
-                    cursorColor = T.acc3, focusedTextColor = T.text, unfocusedTextColor = T.text
-                ),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 14.dp)
+    Box(Modifier.fillMaxSize()) {
+        // Scrim dan panel dalam satu Box: pointer scrim tidak menyapu item drawer.
+        AnimatedVisibility(visible = open, enter = fadeIn(), exit = fadeOut()) {
+            Box(
+                Modifier.fillMaxSize().background(T.scrim).clickable(onClick = onClose)
             )
+        }
+        AnimatedVisibility(
+            visible = open,
+            enter = slideInHorizontally { -it },
+            exit = slideOutHorizontally { -it }
+        ) {
+            Column(
+                Modifier
+                    .fillMaxHeight()
+                    .widthIn(max = 300.dp)
+                    .fillMaxWidth(0.84f)
+                    .background(Brush.verticalGradient(listOf(T.surfHigh, T.bgMid)))
+                    .border(1.dp, T.hairline, RoundedCornerShape(0.dp))
+                    .padding(top = 10.dp)
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("MusesAI", fontSize = T.title, fontWeight = FontWeight.Bold, color = T.text)
+                    Spacer(Modifier.weight(1f))
+                    IconTap(R.drawable.ic_ms_close, "tutup panel", T.text2, 18.dp, onClose)
+                }
+
+                SectionLabel("TAB")
+                TAB_SECTION.forEach { d ->
+                    Box(Modifier.padding(horizontal = 8.dp)) {
+                        DrawerItem(d.label, d.icon, d == current) { onPick(d) }
+                    }
+                }
+
+                SectionLabel("LAINNYA")
+                OTHER_SECTION.forEach { d ->
+                    Box(Modifier.padding(horizontal = 8.dp)) {
+                        DrawerItem(d.label, d.icon, d == current) { onPick(d) }
+                    }
+                }
+                Box(Modifier.padding(horizontal = 8.dp)) {
+                    DrawerItem("Buat ruang", R.drawable.ic_ms_group_add, false, onCreateSpace)
+                }
+
+                Spacer(Modifier.weight(1f))
+
+                TextField(
+                    value = query,
+                    onValueChange = {
+                        onQuery(it)
+                        if (it.isNotBlank()) onPick(Dest.CARI)
+                    },
+                    placeholder = { Text("Cari", fontSize = T.label, color = T.text3) },
+                    leadingIcon = {
+                        Image(
+                            painterResource(R.drawable.ic_ms_search), null,
+                            colorFilter = ColorFilter.tint(T.text3), modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    singleLine = true,
+                    textStyle = androidx.compose.ui.text.TextStyle(fontSize = T.label, color = T.text),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { onPick(Dest.CARI) }),
+                    shape = RoundedCornerShape(24.dp),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Pal.hairlineSoft.value, unfocusedContainerColor = Pal.chipFill.value,
+                        focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+                        cursorColor = T.acc3, focusedTextColor = T.text, unfocusedTextColor = T.text
+                    ),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 14.dp)
+                )
+            }
         }
     }
 }

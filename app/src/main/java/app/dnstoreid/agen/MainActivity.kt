@@ -220,14 +220,18 @@ private fun Home(autoRun: String? = null, modeState: androidx.compose.runtime.Mu
     var sheet by remember { mutableStateOf<String?>(null) } // "skill" | "tools" | "riwayat" | "lampiran"
     val sessions = remember { mutableStateListOf<Int>() }
     var sessionId by remember { mutableStateOf(0) }
-    val chatBySession = remember { mutableStateMapOf<Int, MutableList<Msg>>() }
+    val chatBySession = remember { mutableStateMapOf<Int, List<Msg>>() }
     val skillAktif = remember { mutableStateListOf("Browser") }
+    var skillInstruksi by remember { mutableStateOf("") }
     val toolsAktif = remember { mutableStateListOf("open_url", "read_page", "click_text", "click_xy", "type_text", "press_key") }
     val lampiran = remember { mutableStateListOf<Uri>() }
     var avatarBmp by remember { mutableStateOf<Bitmap?>(null) }
     var agentAvatar by remember { mutableStateOf(prefs.getInt("agentAvatar", 1)) }
     val ctx2 = LocalContext.current
+    val chat = remember { mutableStateListOf<Msg>() }
+    val acts = remember { mutableStateListOf<Act>() }
     fun persistSesi() {
+        chatBySession[sessionId] = chat.toList()
         val o = org.json.JSONObject()
         chatBySession.forEach { (id, msgs) ->
             val arr = org.json.JSONArray()
@@ -235,7 +239,10 @@ private fun Home(autoRun: String? = null, modeState: androidx.compose.runtime.Mu
             o.put("s$id", arr.toString())
         }
         val meta = org.json.JSONArray()
-        sessions.forEach { meta.put(org.json.JSONObject().put("id", it).put("at", 0L)) }
+        sessions.forEach { id ->
+            val at = chatBySession[id]?.maxOfOrNull { it.at } ?: 0L
+            meta.put(org.json.JSONObject().put("id", id).put("at", at))
+        }
         prefs.edit().putString("chatSessions", o.toString()).putString("sessionMeta", meta.toString())
             .putInt("sessionId", sessionId).putInt("agentAvatar", agentAvatar).apply()
     }
@@ -264,8 +271,6 @@ private fun Home(autoRun: String? = null, modeState: androidx.compose.runtime.Mu
     var connActOpen by remember { mutableStateOf(false) }
     var spaceMenuIdx by remember { mutableStateOf<Int?>(null) }
 
-    val chat = remember { mutableStateListOf<Msg>() }
-    val acts = remember { mutableStateListOf<Act>() }
     val bullets = remember { mutableStateListOf<Bullet>() }
     val goals = remember { mutableStateListOf<Goal>() }
     val lib = remember { mutableStateListOf<Artifact>() }
@@ -349,7 +354,7 @@ private fun Home(autoRun: String? = null, modeState: androidx.compose.runtime.Mu
         banner = "agen bekerja…"
         job = scope.launch {
             try {
-                val reply = agent.step(base.trim(), key.trim(), model) { ev ->
+                val reply = agent.step(base.trim(), key.trim(), model, withSkills("", skillInstruksi)) { ev ->
                     banner = ev
                     val icon = when {
                         ev.contains("membuka") -> R.drawable.ic_ms_language
@@ -393,22 +398,22 @@ private fun Home(autoRun: String? = null, modeState: androidx.compose.runtime.Mu
         if ((text.isBlank() && lampiran.isEmpty()) || busy) return
         val uris = lampiran.toList(); lampiran.clear()
         val isi = text.ifBlank { if (uris.isNotEmpty()) "(terlampir ${uris.size} file)" else text }
-        uris.forEach { chat.add(Msg("user", isi, uri = it.toString())) }
-        chat.add(Msg("user", isi))
-        agent.pushUser(isi + uris.joinToString(" ") { "\n[lampiran: $it]" })
-        chatBySession.getOrPut(sessionId) { mutableListOf() }.clear()
-        chatBySession[sessionId]?.addAll(chat)
+        val lampiranTeks = uris.joinToString("\n") { "\n[lampiran: $it]" }
+        // ponytail: satu gelembung user; URI pertama untuk label lampiran
+        chat.add(Msg("user", isi, uri = uris.firstOrNull()?.toString()))
+        agent.pushUser(isi + lampiranTeks)
+        chatBySession[sessionId] = chat.toList()
         persistSesi()
         run(isi, false)
     }
 
     fun switchSession(id: Int) {
-        chatBySession[sessionId] = chat.toMutableList()
+        chatBySession[sessionId] = chat.toList()
         sessionId = id
-        chat.clear(); chat.addAll(chatBySession.getOrPut(id) { mutableListOf() })
+        chat.clear(); chat.addAll(chatBySession.getOrPut(id) { emptyList() })
         agent.reset()
         // ponytail: riwayat model dimuat ulang dari pesan sesi ini (tanpa tool_calls)
-        chat.forEach { agent.pushUser(it.text) }
+        chat.forEach { agent.pushMessage(it.role, it.text) }
         persistSesi()
     }
     fun newSession() {
@@ -497,7 +502,7 @@ private fun Home(autoRun: String? = null, modeState: androidx.compose.runtime.Mu
             val meta = JSONArray(prefs.getString("sessionMeta", "[]"))
             for (i in 0 until meta.length()) sessions.add(meta.getJSONObject(i).optInt("id"))
             sessionId = prefs.getInt("sessionId", 0)
-            if (sessions.isEmpty()) { sessions.add(sessionId); chatBySession.getOrPut(sessionId) { mutableListOf() } }
+            if (sessions.isEmpty()) { sessions.add(sessionId); chatBySession.getOrPut(sessionId) { emptyList() } }
             val cur = chatBySession[sessionId]
             if (cur != null) { chat.clear(); chat.addAll(cur) }
         }
@@ -581,6 +586,26 @@ private fun Home(autoRun: String? = null, modeState: androidx.compose.runtime.Mu
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     when {
                         // --- layar bertumpuk (mengikuti layar Muse) ---
+                        riwayatOpen -> RiwayatPane(
+                            sesi = sessions.map { id -> id to (chatBySession[id]?.maxOfOrNull { it.at } ?: 0L) },
+                            judulAktif = { chat.lastOrNull { it.role == "user" }?.text.orEmpty() },
+                            onPick = { id -> riwayatOpen = false; switchSession(id); "" },
+                            onNew = { newSession() },
+                            onDelete = { id ->
+                                chatBySession.remove(id); sessions.remove(id)
+                                if (id == sessionId) { val n = sessions.firstOrNull() ?: 0; if (sessions.isEmpty()) sessions.add(0); switchSession(n) }
+                                persistSesi()
+                            },
+                            onBack = { riwayatOpen = false }
+                        )
+                        dest == Dest.SKILL -> SkillPane(skillAktif.toList(), onToggle = { n ->
+                            if (n in skillAktif) skillAktif.remove(n) else skillAktif.add(n)
+                            skillInstruksi = skillInstruction(skillAktif.toList())
+                        })
+                        dest == Dest.TOOLS -> ToolsPane(toolsAktif.toList(), onToggle = { n ->
+                            if (n in toolsAktif) toolsAktif.remove(n) else toolsAktif.add(n)
+                            agent.toolsAktif = toolsAktif.toSet()
+                        })
                         permScreen -> PermissionsPane(
                             modes = perms,
                             history = permHistory,
@@ -638,7 +663,7 @@ private fun Home(autoRun: String? = null, modeState: androidx.compose.runtime.Mu
                             onTheme = { chatTheme = it; persist() },
                             onPerms = { screen = 0; permScreen = true },
                             onBack = { screen = 0; save() },
-                            onReset = { agent.reset(); chat.clear(); acts.clear(); chatBySession[sessionId]?.clear(); persistSesi(); banner = "percakapan baru" }
+                            onReset = { agent.reset(); chat.clear(); acts.clear(); chatBySession[sessionId] = emptyList(); persistSesi(); banner = "percakapan baru" }
                         )
                         dest == Dest.CHAT -> ChatTab(
                             chat, acts, thumb, human, agent.pendingAction, agent.lastUrl, agent.lastTitle,
@@ -717,25 +742,6 @@ private fun Home(autoRun: String? = null, modeState: androidx.compose.runtime.Mu
                                 banner = "tersambung dengan $nama"
                             }
                         )
-                        riwayatOpen -> RiwayatPane(
-                            sesi = sessions.map { it to System.currentTimeMillis() },
-                            judulAktif = { chat.lastOrNull { it.role == "user" }?.text.orEmpty() },
-                            onPick = { id -> riwayatOpen = false; switchSession(id); "" },
-                            onNew = { newSession() },
-                            onDelete = { id ->
-                                chatBySession.remove(id); sessions.remove(id)
-                                if (id == sessionId) { val n = sessions.firstOrNull() ?: 0; if (sessions.isEmpty()) sessions.add(0); switchSession(n) }
-                                persistSesi()
-                            },
-                            onBack = { riwayatOpen = false }
-                        )
-                        dest == Dest.SKILL -> SkillPane(skillAktif.toList(), onToggle = { n ->
-                            if (n in skillAktif) skillAktif.remove(n) else skillAktif.add(n)
-                        })
-                        dest == Dest.TOOLS -> ToolsPane(toolsAktif.toList(), onToggle = { n ->
-                            if (n in toolsAktif) toolsAktif.remove(n) else toolsAktif.add(n)
-                            agent.toolsAktif = toolsAktif.toSet()
-                        })
                         else -> CariTab(query, chat, goals, lib, bullets) { d -> dest = d }
                     }
                 }
@@ -834,6 +840,7 @@ private fun Home(autoRun: String? = null, modeState: androidx.compose.runtime.Mu
                     onReact = { r -> banner = "reaksi $r dikirim" },
                     onUnsend = {
                         if (i < chat.size) chat.removeAt(i)
+                        persistSesi()
                         banner = "pesan dibatalkan"
                     },
                     onSources = { sourcesOpen = true }
@@ -924,10 +931,13 @@ private fun Home(autoRun: String? = null, modeState: androidx.compose.runtime.Mu
             sheet?.let { kind ->
                 when (kind) {
                     "skill" -> SkillPane(skillAktif.toList(), onToggle = { n ->
-                        if (n in skillAktif) skillAktif.remove(n) else skillAktif.add(n); sheet = null
+                        if (n in skillAktif) skillAktif.remove(n) else skillAktif.add(n)
+                        skillInstruksi = skillInstruction(skillAktif.toList())
+                        sheet = null
                     }) { sheet = null }
                     "tools" -> ToolsPane(toolsAktif.toList(), onToggle = { n ->
-                        if (n in toolsAktif) toolsAktif.remove(n) else toolsAktif.add(n); sheet = null
+                        if (n in toolsAktif) toolsAktif.remove(n) else toolsAktif.add(n)
+                        agent.toolsAktif = toolsAktif.toSet(); sheet = null
                     }) { sheet = null }
                 }
             }
@@ -1022,6 +1032,24 @@ private fun Header(model: String, human: Boolean, busy: Boolean, onMenu: () -> U
     }
 }
 
+
+private fun skillInstruction(aktif: List<String>): String {
+    if (aktif.isEmpty()) return ""
+    val bagian = aktif.mapNotNull {
+        when (it) {
+            "Browser" -> "gunakan browser HP untuk membuka halaman, membaca, klik, dan mengisi"
+            "Riset" -> "baca halaman sumber sebelum menyimpulkan; kutip URL dan judul"
+            "Formulir" -> "isi formulir hanya dengan data dari prompt, lalu minta izin sebelum mengirim"
+            "Banding Harga" -> "bandingkan harga dari halaman yang benar-benar dibuka, jangan menebak"
+            "Media" -> "ambil tangkapan layar halaman dan jadikan hasil di Galeri bila relevan"
+            else -> null
+        }
+    }
+    return "Skill aktif: " + bagian.joinToString("; ") + "."
+}
+
+private fun withSkills(instruction: String, skills: String): String =
+    if (skills.isBlank()) instruction else instruction.trimEnd() + "\n\n" + skills
 
 // ---------------------------------------------------------------- SKILL & TOOLS (Muse: skill/tools agen)
 @Composable
@@ -1201,10 +1229,10 @@ private fun LampiranSheet(
             Text("Lampiran", fontSize = T.title, fontWeight = FontWeight.SemiBold, color = T.text)
             Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                LampiranTile(R.drawable.ic_ms_photo_library, "Foto", onFoto)
-                LampiranTile(R.drawable.ic_ms_videocam, "Kamera", onKamera)
-                LampiranTile(R.drawable.ic_ms_videocam, "Video", onVideo)
-                LampiranTile(R.drawable.ic_ms_folder, "File", onFile)
+                LampiranTile(R.drawable.ic_ms_photo_library, "Foto", onFoto, Modifier.weight(1f))
+                LampiranTile(R.drawable.ic_ms_photo_camera, "Kamera", onKamera, Modifier.weight(1f))
+                LampiranTile(R.drawable.ic_ms_videocam, "Video", onVideo, Modifier.weight(1f))
+                LampiranTile(R.drawable.ic_ms_folder, "File", onFile, Modifier.weight(1f))
             }
             RowAction(R.drawable.ic_ms_person, "Ganti avatar saya") { onAvatarSaya() }
             RowAction(R.drawable.ic_ms_close, "Tutup") { onDismiss() }
@@ -1213,8 +1241,8 @@ private fun LampiranSheet(
 }
 
 @Composable
-private fun LampiranTile(icon: Int, label: String, onClick: () -> Unit) {
-    Pressable(onClick = onClick, radius = 18.dp, minSize = 64.dp) {
+private fun LampiranTile(icon: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Pressable(onClick = onClick, modifier = modifier, radius = 18.dp, minSize = 64.dp) {
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Pal.chipFill.value)
             .border(1.dp, T.hairlineSoft, RoundedCornerShape(18.dp)).padding(vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1363,9 +1391,19 @@ private fun ChatTab(
                         ) {
                             Column(Modifier.weight(1f, fill = false)) {
                                 if (m.uri != null) {
-                                    Text("📎 " + (m.uri.substringAfterLast('/').take(40)),
-                                        fontSize = T.meta,
-                                        color = if (mine) Color.White.copy(alpha = 0.9f) else T.acc3)
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Image(
+                                            painterResource(R.drawable.ic_ms_attach_file), "lampiran",
+                                            colorFilter = ColorFilter.tint(if (mine) Color.White.copy(alpha = 0.9f) else T.acc3),
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(
+                                            m.uri.substringAfterLast('/').take(40),
+                                            fontSize = T.meta,
+                                            color = if (mine) Color.White.copy(alpha = 0.9f) else T.acc3
+                                        )
+                                    }
                                     Spacer(Modifier.height(4.dp))
                                 }
                                 Text(

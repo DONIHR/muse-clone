@@ -1,3 +1,17 @@
+# MusesAI — Status
+
+## v0.7 (2026-12-12) — kelengkapan batch
+- Kirim pesan: SATU gelembung user per kirim (sebelumnya loop per-URI + bubble tambahan). Replay riwayat ke agent memakai role asli via `pushMessage` (mapping error→assistant). Terverifikasi runtime: teks uji muncul tepat 1× di UI dump, screenshot v11_sent.
+- Persist sesi: snapshot chat aktif disimpan sebelum serialisasi; timestamp meta = waktu pesan terakhir per sesi (bukan 0L).
+- Routing drawer: cabang Riwayat/Skill/Tools kini didahulukan di `when` (sebelumnya tertutup cabang CHAT/KONEKTOR). Terverifikasi runtime: Riwayat obrolan (v12_riwayat), Skill agen (v12_skill2), Tools agen (v12_tools2), Konektor katalog 38 (v12_katalog2).
+- Drawer: scrim + panel dalam satu Box (pointer scrim tidak menyapu item), latar panel opak `surfHigh→bgMid` (ghosting hilang, v11_drawer vision bersih). Tile Lampiran diberi weight(1f) per item.
+- Skill toggle menginstruksi agent (`skillInstruksi` → `withSkills` di `agent.step`); toggle Tools dari route DAN sheet sinkron ke `agent.toolsAktif`.
+- WebView: `textZoom=80`, `loadWithOverviewMode=false`, `displayZoomControls=false`.
+- Tanpa emoji di UI pesan: lampiran ikon vektor `ic_ms_attach_file`; reaksi ikon vektor berlabel.
+- Alpha blob MeshGradient diturunkan agar teks tidak tenggelam.
+- Belum terverifikasi runtime: tile Lampiran 4 item (Foto/Kamera/Video/File) setelah weight — emulator OOM mati sebelum screenshot ulang; OAuth sungguhan ke provider katalog belum (koneksi lokal); pinch zoom WebView.
+- Push GitHub: belum ada remote/token (`gh` belum login) — commit lokal saja.
+
 # Agen (klon Muse) — status & rencana
 
 Target: APK Android yang meniru alur kerja Muse (chat + kartu Browser + ambil alih),

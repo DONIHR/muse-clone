@@ -586,19 +586,29 @@ fun MessageActionSheet(
     isUser: Boolean, onClose: () -> Unit,
     onCopy: () -> Unit, onReact: (String) -> Unit, onUnsend: () -> Unit, onSources: () -> Unit
 ) {
-    val reaksi = listOf("❤️", "👍", "😮", "🙏")
+    val reaksi = listOf(
+        R.drawable.ic_ms_favorite to "Suka",
+        R.drawable.ic_ms_thumb_up to "Setuju",
+        R.drawable.ic_ms_star to "Luar biasa",
+        R.drawable.ic_ms_check to "Siap"
+    )
     SheetList("Pesan", onClose) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            reaksi.forEach { r ->
-                Pressable(onClick = { onReact(r) }, radius = 20.dp, minSize = 44.dp) {
+            reaksi.forEach { (ikon, label) ->
+                Pressable(onClick = { onReact(label) }, radius = 20.dp, minSize = 44.dp) {
                     Box(
                         Modifier.size(40.dp).clip(CircleShape).background(Pal.hairlineSoft.value)
                             .border(1.dp, T.hairline, CircleShape),
                         contentAlignment = Alignment.Center
-                    ) { Text(r, fontSize = T.title) }
+                    ) {
+                        Image(
+                            painterResource(ikon), label,
+                            colorFilter = ColorFilter.tint(T.acc3), modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
         }

@@ -209,10 +209,10 @@ fun MeshGradient() {
         )
         val s1 = sin(a * 6.2832f)
         val c1 = cos(a * 6.2832f)
-        blob(w * (0.25f + 0.08f * s1), h * (0.12f + 0.03f * c1), w * 1.05f, Color(0x4D8B5CF6))
-        blob(w * (0.85f - 0.07f * c1), h * (0.30f + 0.04f * a), w * 0.8f, Color(0x3D60A5FA))
-        blob(w * (0.35f + 0.05f * c1), h * (0.88f - 0.03f * a), w * 0.95f, Color(0x3D937FDE))
-        blob(w * (0.72f + 0.04f * a), h * 0.60f, w * 0.5f, Color(0x26F0ABFC))
+        blob(w * (0.25f + 0.08f * s1), h * (0.12f + 0.03f * c1), w * 1.05f, Color(0x268B5CF6))
+        blob(w * (0.85f - 0.07f * c1), h * (0.30f + 0.04f * a), w * 0.8f, Color(0x1F60A5FA))
+        blob(w * (0.35f + 0.05f * c1), h * (0.88f - 0.03f * a), w * 0.95f, Color(0x1F937FDE))
+        blob(w * (0.72f + 0.04f * a), h * 0.60f, w * 0.5f, Color(0x14F0ABFC))
 
         val dark = Pal.bgDeep.value.red + Pal.bgDeep.value.green + Pal.bgDeep.value.blue < 0.6f
 

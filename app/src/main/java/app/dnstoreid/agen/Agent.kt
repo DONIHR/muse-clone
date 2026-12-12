@@ -78,9 +78,11 @@ class Agent {
             domStorageEnabled = true
             databaseEnabled = true
             useWideViewPort = true
-            loadWithOverviewMode = true
+            loadWithOverviewMode = false
+            textZoom = 80
             setSupportZoom(true)
             builtInZoomControls = false
+            displayZoomControls = false
         }
         w.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView?, url: String?) {
@@ -384,8 +386,12 @@ class Agent {
 
     // ---------- loop ----------
 
-    fun pushUser(text: String) {
-        history.put(JSONObject().put("role", "user").put("content", text))
+    fun pushUser(text: String) = pushMessage("user", text)
+
+    fun pushMessage(role: String, text: String) {
+        if (text.isBlank()) return
+        val apiRole = if (role == "error") "assistant" else role
+        history.put(JSONObject().put("role", apiRole).put("content", text))
     }
 
     /** Kalau tugas dihentikan di tengah tool_call, riwayat harus ditutup rapi. */
@@ -402,26 +408,34 @@ class Agent {
         }
     }
 
-    suspend fun step(base: String, key: String, model: String, onEvent: (String) -> Unit): String {
+    suspend fun step(
+        base: String, key: String, model: String,
+        systemExtra: String = "", onEvent: (String) -> Unit
+    ): String {
         var final = ""
         var i = 0
+        val requestHistory = JSONArray()
+        if (systemExtra.isNotBlank()) {
+            requestHistory.put(JSONObject().put("role", "system").put("content", systemExtra))
+        }
+        for (j in 0 until history.length()) history.opt(j)?.let { requestHistory.put(it) }
         while (i < 10) {
             i++
-            val msg = Api.chat(base, key, model, history, tools)
+            val msg = Api.chat(base, key, model, requestHistory, tools)
             val calls = msg.optJSONArray("tool_calls")
             val content = msg.optString("content")
             if (calls == null || calls.length() == 0) {
                 if (content.isNotBlank()) {
                     final = content
-                    history.put(JSONObject().put("role", "assistant").put("content", content))
+                    val assistantMsg = JSONObject().put("role", "assistant").put("content", content)
+                    history.put(assistantMsg); requestHistory.put(assistantMsg)
                 }
                 break
             }
-            history.put(
-                JSONObject().put("role", "assistant")
-                    .put("content", content)
-                    .put("tool_calls", calls)
-            )
+            val assistantMsg = JSONObject().put("role", "assistant")
+                .put("content", content)
+                .put("tool_calls", calls)
+            history.put(assistantMsg); requestHistory.put(assistantMsg)
             for (k in 0 until calls.length()) {
                 val c = calls.getJSONObject(k)
                 val id = c.optString("id")
@@ -435,10 +449,9 @@ class Agent {
                 )
                 val result = runCatching { exec(name, args) }
                     .getOrElse { "ERROR: ${it.message}" }
-                history.put(
-                    JSONObject().put("role", "tool").put("tool_call_id", id)
-                        .put("content", result.take(6000))
-                )
+                val toolMsg = JSONObject().put("role", "tool").put("tool_call_id", id)
+                    .put("content", result.take(6000))
+                history.put(toolMsg); requestHistory.put(toolMsg)
             }
         }
         return final
