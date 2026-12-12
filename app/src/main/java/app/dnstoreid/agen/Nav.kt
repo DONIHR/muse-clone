@@ -129,7 +129,7 @@ fun SidePanel(
                     .fillMaxHeight()
                     .widthIn(max = 300.dp)
                     .fillMaxWidth(0.84f)
-                    .background(Brush.verticalGradient(listOf(T.surfHigh, T.bgMid)))
+                    .background(Brush.linearGradient(listOf(T.surfMid, T.bgDeep)))
                     .border(1.dp, T.hairline, RoundedCornerShape(0.dp))
                     .padding(top = 10.dp)
             ) {

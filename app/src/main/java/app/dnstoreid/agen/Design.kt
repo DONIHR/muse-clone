@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -43,21 +44,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.sp
 import kotlin.math.cos
 import kotlin.math.sin
@@ -80,17 +85,17 @@ import kotlin.math.sin
  */
 object Pal {
     var bgDeep = mutableStateOf(Color(0xFF050505))
-    var bgMid = mutableStateOf(Color(0xFF0B0B0B))
-    var bgTop = mutableStateOf(Color(0xFF141414))
-    var surfLow = mutableStateOf(Color(0xFF141414))
-    var surfMid = mutableStateOf(Color(0xFF202020))
-    var surfHigh = mutableStateOf(Color(0xFF2A2A2A))
+    var bgMid = mutableStateOf(Color(0xFF0A0A0C))
+    var bgTop = mutableStateOf(Color(0xFF151518))
+    var surfLow = mutableStateOf(Color(0xFF101012))
+    var surfMid = mutableStateOf(Color(0xFF1D1D20))
+    var surfHigh = mutableStateOf(Color(0xFF2C2C30))
     var hairline = mutableStateOf(Color(0x1FFFFFFF))
     var hairlineSoft = mutableStateOf(Color(0x14FFFFFF))
     var scrim = mutableStateOf(Color(0xB3050505))
     var text = mutableStateOf(Color(0xFFF5F7FC))
-    var text2 = mutableStateOf(Color(0xFFBCC3D6))
-    var text3 = mutableStateOf(Color(0xFF8F97AD))
+    var text2 = mutableStateOf(Color(0xFFD6DCEC))
+    var text3 = mutableStateOf(Color(0xFFAEB8CC))
     var onAcc = mutableStateOf(Color(0xFF0A0A16))
     var shimmerBase = mutableStateOf(Color(0x1FFFFFFF))
     var shimmerHi = mutableStateOf(Color(0x40FFFFFF))
@@ -105,16 +110,16 @@ object Pal {
 fun applyMode(mode: Int, systemDark: Boolean) {
     val dark = if (mode == 0) systemDark else mode != 1
     if (dark) {
-        Pal.bgDeep.value = Color(0xFF050505); Pal.bgMid.value = Color(0xFF0B0B0B)
-        Pal.bgTop.value = Color(0xFF141414); Pal.surfLow.value = Color(0xFF141414)
-        Pal.surfMid.value = Color(0xFF202020); Pal.surfHigh.value = Color(0xFF2A2A2A)
+        Pal.bgDeep.value = Color(0xFF050505); Pal.bgMid.value = Color(0xFF0A0A0C)
+        Pal.bgTop.value = Color(0xFF151518); Pal.surfLow.value = Color(0xFF101012)
+        Pal.surfMid.value = Color(0xFF1D1D20); Pal.surfHigh.value = Color(0xFF2C2C30)
         Pal.hairline.value = Color(0x1FFFFFFF); Pal.hairlineSoft.value = Color(0x14FFFFFF)
         Pal.scrim.value = Color(0xB3050505)
-        Pal.text.value = Color(0xFFF5F7FC); Pal.text2.value = Color(0xFFBCC3D6); Pal.text3.value = Color(0xFF8F97AD)
+        Pal.text.value = Color(0xFFFFFFFF); Pal.text2.value = Color(0xFFD6DCEC); Pal.text3.value = Color(0xFFAEB8CC)
         Pal.onAcc.value = Color(0xFF0A0A16)
         Pal.shimmerBase.value = Color(0x1FFFFFFF); Pal.shimmerHi.value = Color(0x40FFFFFF)
         Pal.topEdgeHi.value = Color(0x1AFFFFFF)
-        Pal.bannerBg1.value = Color(0xF62A2A2A); Pal.bannerBg2.value = Color(0xF6141414)
+        Pal.bannerBg1.value = Color(0xF61D1D20); Pal.bannerBg2.value = Color(0xF6101012)
         Pal.fadeEnd.value = Color(0xCC050505); Pal.chipFill.value = Color(0x14FFFFFF)
     } else {
         Pal.bgDeep.value = Color(0xFFF4F6FB); Pal.bgMid.value = Color(0xFFE9EEF8)
@@ -165,7 +170,7 @@ object T {
 
     val accent = Brush.linearGradient(listOf(acc1, acc2))
     val accentSoft = Brush.linearGradient(listOf(Color(0x4DA78BFA), Color(0x2E22D3EE)))
-    val surfaceBrush: Brush get() = Brush.verticalGradient(listOf(surfMid, surfLow))
+    val surfaceBrush: Brush get() = Brush.linearGradient(listOf(surfHigh, surfMid, surfLow))
     val bannerBrush: Brush get() = Brush.verticalGradient(listOf(Pal.bannerBg1.value, Pal.bannerBg2.value))
 
     // alias supaya pemanggilan lama tetap sah (satu aksen + warna status)
@@ -190,102 +195,69 @@ object T {
 }
 
 /**
- * Latar mode gelap mengikuti Muse asli: hitam pekat (#050505) dengan tekstur
- * halus (garis diagonal 4-6% + titik noise tetap), gradasi sangat tipis, dan
- * dekorasi malam redup (bulan sabit kecil, bintang sangat kecil, 3 orb jauh)
- * supaya tidak mengganggu isi. Mode terang fallback: gradasi biru muda tipis.
+ * Latar classic-modern: hitam pekat gradasi tipis + garis lurus diagonal
+ * dari atas-kanan ke kiri-bawah dengan gradien putih tipis mewah, tekstur
+ * mikro tajam, dan watermark "Muses" (tengah-kiri) + "AI" (kanan, di garis)
+ * yang memancarkan aura. Motif garis menggantikan dekorasi bulan/orb lama.
  */
 @Composable
 fun MeshGradient() {
     val t = rememberInfiniteTransition(label = "mesh")
-    val a by t.animateFloat(0f, 1f, infiniteRepeatable(tween(34000), RepeatMode.Restart), label = "a")
-    val tw by t.animateFloat(0f, 1f, infiniteRepeatable(tween(2400), RepeatMode.Reverse), label = "tw")
-    Canvas(Modifier.fillMaxSize()) {
-        val w = size.width
-        val h = size.height
-        drawRect(Brush.verticalGradient(listOf(T.bgTop, T.bgMid, T.bgDeep)))
-        fun blob(cx: Float, cy: Float, r: Float, c: Color) = drawCircle(
-            Brush.radialGradient(listOf(c, Color.Transparent), Offset(cx, cy), r), r, Offset(cx, cy)
-        )
-        val s1 = sin(a * 6.2832f)
-        val c1 = cos(a * 6.2832f)
-        blob(w * (0.25f + 0.08f * s1), h * (0.12f + 0.03f * c1), w * 1.05f, Color(0x268B5CF6))
-        blob(w * (0.85f - 0.07f * c1), h * (0.30f + 0.04f * a), w * 0.8f, Color(0x1F60A5FA))
-        blob(w * (0.35f + 0.05f * c1), h * (0.88f - 0.03f * a), w * 0.95f, Color(0x1F937FDE))
-        blob(w * (0.72f + 0.04f * a), h * 0.60f, w * 0.5f, Color(0x14F0ABFC))
+    val drift by t.animateFloat(0f, 1f, infiniteRepeatable(tween(30000), RepeatMode.Restart), label = "drift")
+    val dark = Pal.bgDeep.value.red + Pal.bgDeep.value.green + Pal.bgDeep.value.blue < 0.6f
+    Box(Modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            drawRect(Brush.verticalGradient(listOf(T.bgTop, T.bgMid, T.bgDeep)))
 
-        val dark = Pal.bgDeep.value.red + Pal.bgDeep.value.green + Pal.bgDeep.value.blue < 0.6f
-
-        if (dark) {
-            // teksur halus: garis diagonal sangat tipis + noise titik tetap
-            val gap = 26f
-            var x = -h
-            while (x < w) {
-                drawLine(Color(0x06FFFFFF), Offset(x, h), Offset(x + h, 0f), 1f)
-                if (x > 0) drawLine(Color(0x04FFFFFF), Offset(x - h, h), Offset(x, 0f), 1f)
-                x += gap
-            }
-            for (i in 0 until 140) {
-                val fx = ((i * 73 + 41) % 97) / 97f
-                val fy = ((i * 149 + 17) % 89) / 89f * 0.92f
-                drawCircle(Color(0x14FFFFFF), 1f, Offset(w * fx, h * fy))
-            }
-
-            // orb jauh sangat redup (3 saja, di pinggir, tidak menutupi teks)
-            val orbs = listOf(
-                floatArrayOf(0.06f, 0.30f, 0.05f), floatArrayOf(0.96f, 0.55f, 0.055f),
-                floatArrayOf(0.50f, 0.94f, 0.045f)
-            )
-            val orbCols = listOf(Color(0xFFC4B5FD), Color(0xFF93C5FD), Color(0xFFF0ABFC))
-            orbs.forEachIndexed { i, o ->
-                val cx = w * o[0]; val cy = h * o[1]; val r = w * o[2]
-                val col = orbCols[i % orbCols.size]
-                drawCircle(
-                    Brush.radialGradient(
-                        listOf(col.copy(alpha = 0.10f), col.copy(alpha = 0.03f), Color.Transparent),
-                        center = Offset(cx - r * 0.3f, cy - r * 0.3f), radius = r * 1.6f
-                    ), r * 1.6f, Offset(cx, cy)
+            // keluarga garis anti-diagonal: x + y = c (kanan-atas -> kiri-bawah)
+            fun diagLine(c: Float, halfAlpha: Float, strokeW: Float, col: Color) {
+                val p1x = minOf(c, w); val p1y = c - p1x
+                val p2x = maxOf(0f, c - h); val p2y = c - p2x
+                val start = Offset(p1x, p1y); val end = Offset(p2x, p2y)
+                drawLine(
+                    Brush.linearGradient(
+                        listOf(Color.Transparent, col.copy(alpha = halfAlpha), Color.Transparent),
+                        start = start, end = end
+                    ), start, end, strokeW
                 )
             }
-
-            // bintang sangat kecil, redup, persebaran merata
-            val star = Color(0xFFFFFFFF)
-            for (i in 0 until 70) {
-                val fx = ((i * 97 + 23) % 131) / 131f
-                val fy = ((i * 61 + 11) % 113) / 113f * 0.92f
-                val r = 0.8f + ((i * 31) % 3) * 0.5f
-                val alpha = when (i % 3) {
-                    0 -> 0.55f
-                    1 -> 0.25f + 0.30f * tw
-                    else -> 0.40f
-                }
-                drawCircle(star.copy(alpha = alpha), r, Offset(w * fx, h * fy))
-                if (i % 13 == 0) {
-                    val cx = w * fx; val cy = h * fy; val sz = r * 2.6f
-                    drawLine(star.copy(alpha = alpha * 0.5f), Offset(cx - sz, cy), Offset(cx + sz, cy), 1f)
-                    drawLine(star.copy(alpha = alpha * 0.5f), Offset(cx, cy - sz), Offset(cx, cy + sz), 1f)
-                }
+            val lineCol = if (dark) Color(0xFFFFFFFF) else Color(0xFF22304D)
+            var c = -h
+            while (c < w + h) { diagLine(c, if (dark) 0.045f else 0.05f, 1f, lineCol); c += 22f }
+            c = 40f
+            while (c < w + h) { diagLine(c, if (dark) 0.13f else 0.10f, 1.3f, lineCol); c += 130f }
+            val heroC = w * 0.92f + drift * w * 0.10f
+            diagLine(heroC, 0.10f, 7f, lineCol)
+            diagLine(heroC, 0.42f, 1.8f, lineCol)
+            diagLine(w * 0.45f, 0.20f, 1.4f, lineCol)
+            for (i in 0 until 90) {
+                val fx = ((i * 73 + 41) % 97) / 97f
+                val fy = ((i * 149 + 17) % 89) / 89f
+                drawCircle(lineCol.copy(alpha = 0.05f), 1f, Offset(w * fx, h * fy))
             }
-
-            // bulan sabit kecil redup di pojok kanan atas (tidak menutupi header)
-            val mc = Offset(w * 0.94f, h * 0.045f)
-            val mr = w * 0.028f
-            drawCircle(
-                Brush.radialGradient(listOf(Color(0x26FDE68A), Color.Transparent), mc, mr * 2.6f),
-                mr * 2.6f, mc
-            )
-            drawCircle(Color(0xCCFDE68A), mr, mc)
-            drawContext.canvas.save()
-            drawContext.canvas.clipRect(mc.x - mr * 1.05f, mc.y - mr * 1.05f, mc.x + mr * 1.05f, mc.y + mr * 1.05f)
-            drawCircle(Color(0xFF141414), mr * 0.92f, Offset(mc.x + mr * 0.55f, mc.y - mr * 0.18f))
-            drawContext.canvas.restore()
         }
-        drawRect(
-            Brush.linearGradient(
-                listOf(Color.Transparent, Color(0x12FFFFFF), Color.Transparent),
-                start = Offset(-w + a * 3f * w, 0f), end = Offset(w * 0.5f + a * 3f * w, h)
+        if (dark) {
+            Text(
+                "Muses",
+                modifier = Modifier.align(Alignment.CenterStart).padding(start = 58.dp).offset(y = (-30).dp).rotate(-40f),
+                style = TextStyle(
+                    fontSize = 29.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp,
+                    color = Color.White.copy(alpha = 0.15f),
+                    shadow = Shadow(Color(0xFFBFE3FF).copy(alpha = 0.6f), Offset.Zero, 24f)
+                )
             )
-        )
+            Text(
+                "AI",
+                modifier = Modifier.align(Alignment.CenterEnd).padding(end = 40.dp).offset(y = (-84).dp).rotate(-40f),
+                style = TextStyle(
+                    fontSize = 21.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp,
+                    color = Color.White.copy(alpha = 0.24f),
+                    shadow = Shadow(Color.White.copy(alpha = 0.65f), Offset.Zero, 20f)
+                )
+            )
+        }
     }
 }
 
@@ -305,10 +277,19 @@ fun GlassPanel(
                 else Modifier
             )
             .clip(shape)
-            .background(Brush.verticalGradient(listOf(Pal.surfMid.value.copy(alpha = 0.88f), Pal.surfLow.value.copy(alpha = 0.92f))))
-            .border(BorderStroke(1.dp, T.hairline), shape)
+            .background(Brush.linearGradient(listOf(Pal.surfMid.value.copy(alpha = 0.97f), Pal.bgDeep.value.copy(alpha = 0.99f))))
+            .border(BorderStroke(1.dp, Brush.linearGradient(listOf(Color(0x59FFFFFF), T.hairlineSoft, Color(0x26FFFFFF)))), shape)
             .drawWithContent {
                 drawContent()
+                // tekstur diagonal tajam di dalam kartu (terpotong rapi oleh clip panel)
+                drawContext.canvas.save()
+                drawContext.canvas.clipRect(0f, 0f, size.width, size.height)
+                var tx = -size.height
+                while (tx < size.width) {
+                    drawLine(Color(0xFFFFFFFF).copy(alpha = 0.035f), Offset(tx, size.height), Offset(tx + size.height, 0f), 1f)
+                    tx += 16f
+                }
+                drawContext.canvas.restore()
                 drawRect(
                     Brush.verticalGradient(listOf(Pal.topEdgeHi.value, Color.Transparent)),
                     size = androidx.compose.ui.geometry.Size(size.width, 1.5f)

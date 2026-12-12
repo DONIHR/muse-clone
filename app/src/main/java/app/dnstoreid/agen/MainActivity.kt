@@ -196,6 +196,7 @@ private fun Home(autoRun: String? = null, modeState: androidx.compose.runtime.Mu
     val ctx = LocalContext.current
     val prefs = remember { ctx.getSharedPreferences("agen", 0) }
 
+
     var screen by remember { mutableStateOf(0) }        // 0 isi, 1 setelan, 2 browser
     var dest by remember { mutableStateOf(Dest.CHAT) }
     var drawer by remember { mutableStateOf(false) }
@@ -265,6 +266,8 @@ private fun Home(autoRun: String? = null, modeState: androidx.compose.runtime.Mu
     var histOpen by remember { mutableStateOf(false) }
     var taskOpen by remember { mutableStateOf(false) }
     var connAdd by remember { mutableStateOf(false) }
+    var consentApp by remember { mutableStateOf<AppKonektor?>(null) }
+    var clientIdFor by remember { mutableStateOf("") }
     var connMenuIdx by remember { mutableStateOf<Int?>(null) }
     var connPermIdx by remember { mutableStateOf<Int?>(null) }
     var connShareIdx by remember { mutableStateOf<Int?>(null) }
@@ -306,6 +309,49 @@ private fun Home(autoRun: String? = null, modeState: androidx.compose.runtime.Mu
             .putInt("appMode", appMode).putInt("chatTheme", chatTheme).putBoolean("approval", agent.approvalRequired)
             .apply()
         persistSesi()
+    }
+
+    // callback OAuth: musesai://oauth-callback?code=..&state=.. (deep link di manifest)
+    LaunchedEffect(Unit) {
+        val act = ctx as? android.app.Activity
+        val data = act?.intent?.data
+        if (data != null && data.scheme == "musesai" && data.host == "oauth-callback") {
+            val code = data.getQueryParameter("code").orEmpty()
+            val st = data.getQueryParameter("state").orEmpty()
+            val err = data.getQueryParameter("error").orEmpty()
+            val vault = ctx.getSharedPreferences("oauth_vault", 0)
+            val pending = vault.getString("pending_app", "").orEmpty()
+            val savedState = vault.getString("state_$pending", "").orEmpty()
+            if (err.isNotBlank()) {
+                banner = "OAuth dibatalkan: $err"
+            } else if (pending.isBlank() || code.isBlank()) {
+                banner = "callback OAuth kosong — mulai dari Hubungkan"
+            } else if (savedState.isBlank() || st != savedState) {
+                banner = "state OAuth tidak cocok — abaikan, ulangi Hubungkan"
+            } else {
+                val verifier = vault.getString("verifier_$pending", "").orEmpty()
+                val provId = OAuth.providerFor(pending)?.id ?: pending
+                val cid = OAuth.clientIdProvider(ctx, provId).ifBlank { OAuth.clientId(ctx, pending) }
+                dest = Dest.KONEKTOR
+                banner = "menukar kode OAuth $pending…"
+                OAuth.exchange(ctx, pending, cid, code, verifier)
+                    .onSuccess {
+                        if (conns.none { it.name == pending }) {
+                            val desk = KATALOG_KONEKTOR.firstOrNull { it.nama == pending }?.desk.orEmpty()
+                            conns.add(Connection(pending, desk, true))
+                        } else {
+                            val ix = conns.indexOfFirst { it.name == pending }
+                            if (ix >= 0) conns[ix] = conns[ix].copy(connected = true)
+                        }
+                        connActivity.add("tersambung dengan $pending via OAuth" to System.currentTimeMillis())
+                        persist()
+                        banner = "tersambung dengan $pending"
+                    }
+                    .onFailure { banner = "OAuth gagal: ${it.message}" }
+            }
+            vault.edit().remove("pending_app").remove("state_$pending").remove("verifier_$pending").apply()
+            act?.intent?.data = null
+        }
     }
 
     fun save() {
@@ -662,6 +708,7 @@ private fun Home(autoRun: String? = null, modeState: androidx.compose.runtime.Mu
                             onMode = { appMode = it; persist() },
                             onTheme = { chatTheme = it; persist() },
                             onPerms = { screen = 0; permScreen = true },
+                            onClientId = { provId -> clientIdFor = provId },
                             onBack = { screen = 0; save() },
                             onReset = { agent.reset(); chat.clear(); acts.clear(); chatBySession[sessionId] = emptyList(); persistSesi(); banner = "percakapan baru" }
                         )
@@ -731,15 +778,17 @@ private fun Home(autoRun: String? = null, modeState: androidx.compose.runtime.Mu
                             onActivity = { connActOpen = true },
                             onSpaceMenu = { i -> spaceMenuIdx = i },
                             onConnectApp = { nama, desk, _ ->
-                                if (conns.none { it.name == nama }) {
-                                    conns.add(Connection(nama, desk, true))
+                                val app = KATALOG_KONEKTOR.firstOrNull { it.nama == nama }
+                                if (app == null) {
+                                    banner = "aplikasi tidak dikenal: $nama"
+                                } else if (nama == "Browser (bawaan)") {
+                                    if (conns.none { it.name == nama }) conns.add(Connection(nama, desk, true))
+                                    else { val ix = conns.indexOfFirst { it.name == nama }; if (ix >= 0) conns[ix] = conns[ix].copy(connected = true) }
+                                    connActivity.add("tersambung dengan $nama" to System.currentTimeMillis())
+                                    persist(); banner = "tersambung dengan $nama"
                                 } else {
-                                    val ix = conns.indexOfFirst { it.name == nama }
-                                    if (ix >= 0) conns[ix] = conns[ix].copy(connected = true)
+                                    consentApp = app
                                 }
-                                connActivity.add("tersambung dengan $nama" to System.currentTimeMillis())
-                                persist()
-                                banner = "tersambung dengan $nama"
                             }
                         )
                         else -> CariTab(query, chat, goals, lib, bullets) { d -> dest = d }
@@ -800,6 +849,50 @@ private fun Home(autoRun: String? = null, modeState: androidx.compose.runtime.Mu
                         }
                     )
                 }
+            }
+
+
+            // --- OAuth konektor: consent -> Custom Tab / client ID (tidak pernah klaim palsu) ---
+            consentApp?.let { app ->
+                val provId = OAuth.providerFor(app.nama)?.id ?: app.nama
+                val cid = OAuth.clientIdProvider(ctx, provId).ifBlank { OAuth.clientId(ctx, app.nama) }
+                ConnectorConsentSheet(
+                    app = app,
+                    sudahKonfig = cid.isNotBlank(),
+                    onClose = { consentApp = null },
+                    onLanjut = {
+                        val target = app
+                        consentApp = null
+                        if (!target.oauth) {
+                            if (conns.none { it.name == target.nama }) conns.add(Connection(target.nama, target.desk, true))
+                            else { val ix = conns.indexOfFirst { it.name == target.nama }; if (ix >= 0) conns[ix] = conns[ix].copy(connected = true) }
+                            connActivity.add("tersambung lokal dengan ${target.nama} (tanpa OAuth)" to System.currentTimeMillis())
+                            persist(); banner = "tersambung lokal dengan ${target.nama}"
+                        } else if (cid.isBlank()) {
+                            // ponytail: tanpa Client ID berhenti di sini — jangan buka auth yang pasti gagal
+                            clientIdFor = provId
+                            banner = "isi Client ID ${target.nama} dulu di Setelan > Konektor (OAuth)"
+                        } else {
+                            val verifier = OAuth.codeVerifier()
+                            val st = OAuth.state(target.nama)
+                            ctx.getSharedPreferences("oauth_vault", 0).edit()
+                                .putString("verifier_${target.nama}", verifier)
+                                .putString("state_${target.nama}", st)
+                                .putString("pending_app", target.nama).apply()
+                            val intent = OAuth.authIntent(ctx, target.nama, cid, verifier, st)
+                            if (intent == null) banner = "provider OAuth ${target.nama} tidak dikenal"
+                            else { runCatching { ctx.startActivity(intent) }.onFailure { banner = "gagal membuka browser: ${it.message}" } }
+                        }
+                    }
+                )
+            }
+            if (clientIdFor.isNotBlank()) {
+                val provId = clientIdFor
+                ConnectorClientIdSheet(provId, OAuth.clientIdProvider(ctx, provId), onClose = { clientIdFor = "" }, onSimpan = { v ->
+                    OAuth.saveClientId(ctx, provId, v)
+                    clientIdFor = ""
+                    banner = if (v.isBlank()) "Client ID $provId dihapus" else "Client ID $provId tersimpan"
+                })
             }
 
             // --- sheet-sheet Muse (ide, pesan, sumber, izin, konektor, ruang) ---
@@ -866,15 +959,20 @@ private fun Home(autoRun: String? = null, modeState: androidx.compose.runtime.Mu
                     c,
                     onClose = { connMenuIdx = null },
                     onToggle = {
-                        conns[i] = conns[i].copy(connected = !conns[i].connected)
-                        connActivity.add(
-                            (if (conns[i].connected) "tersambung dengan " else "memutuskan ") + c.name to System.currentTimeMillis()
-                        )
+                        val nowConnected = !conns[i].connected
+                        conns[i] = conns[i].copy(connected = nowConnected)
+                        if (!nowConnected) {
+                            scope.launch { OAuth.revoke(ctx, c.name) }
+                            connActivity.add("memutuskan ${c.name} (token OAuth dicabut)" to System.currentTimeMillis())
+                        } else {
+                            connActivity.add("tersambung dengan ${c.name}" to System.currentTimeMillis())
+                        }
                         persist()
                     },
                     onPerm = { connPermIdx = i },
                     onShare = { connShareIdx = i },
                     onRemove = {
+                        scope.launch { OAuth.revoke(ctx, c.name) }
                         conns.removeAt(i)
                         connMenuIdx = null
                         permHistory.add(Triple("Hapus koneksi ${c.name}", "Disetujui", System.currentTimeMillis()))
@@ -1589,7 +1687,8 @@ private fun SettingsScreen(
     appMode: Int, chatTheme: Int, permCount: Int,
     onBase: (String) -> Unit, onKey: (String) -> Unit, onModel: (String) -> Unit,
     onLoad: () -> Unit, onApproval: (Boolean) -> Unit, onMode: (Int) -> Unit,
-    onTheme: (Int) -> Unit, onPerms: () -> Unit, onBack: () -> Unit, onReset: () -> Unit
+    onTheme: (Int) -> Unit, onPerms: () -> Unit, onBack: () -> Unit, onReset: () -> Unit,
+    onClientId: (String) -> Unit
 ) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -1664,6 +1763,26 @@ private fun SettingsScreen(
         GlassPanel(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(vertical = 4.dp)) {
                 RowAction(R.drawable.ic_ms_verified_user, "Izin agen ($permCount keputusan)") { onPerms() }
+            }
+        }
+
+
+        Spacer(Modifier.height(12.dp))
+        GlassPanel(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(T.cardPad)) {
+                Text("Konektor (OAuth)", fontSize = T.label, fontWeight = FontWeight.SemiBold, color = T.acc3)
+                Text(
+                    "Client ID provider untuk OAuth konektor (Gmail, GitHub, Slack, dll). Redirect URI: musesai://oauth-callback. Token tersimpan terenkripsi di HP.",
+                    fontSize = T.meta, color = T.text2, modifier = Modifier.padding(top = 3.dp, bottom = 10.dp)
+                )
+                val ctxS = LocalContext.current
+                listOf("google" to "Google", "microsoft" to "Microsoft", "github" to "GitHub", "slack" to "Slack", "notion" to "Notion", "figma" to "Figma", "spotify" to "Spotify", "discord" to "Discord", "dropbox" to "Dropbox").forEach { (pid, label) ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(label, fontSize = T.body, color = T.text, modifier = Modifier.weight(1f))
+                        val terisi = OAuth.clientIdProvider(ctxS, pid).isNotBlank()
+                        PillBtn(if (terisi) "terisi — ubah" else "isi Client ID", terisi, R.drawable.ic_ms_link) { onClientId(pid) }
+                    }
+                }
             }
         }
 

@@ -100,7 +100,7 @@ fun KabarTab(
     onPrompt: (String) -> Unit, onGenerate: () -> Unit, onDelete: (Int) -> Unit
 ) {
     Column(Modifier.fillMaxSize()) {
-        PageHead("Kabar", "postingan pribadi, diperbarui otomatis", R.drawable.ic_ms_newspaper)
+        PageHead("Kabar", "postingan pribadi dari arahanmu", R.drawable.ic_ms_newspaper)
 
         // kartu arahan (Muse: FEED_INSTRUCTIONS_CARD_ID)
         GlassPanel(Modifier.fillMaxWidth().padding(horizontal = T.edge), radius = 22.dp) {
@@ -116,7 +116,7 @@ fun KabarTab(
                         if (!busy) onGenerate()
                     }
                     Spacer(Modifier.width(10.dp))
-                    Text("3× sehari otomatis belum aktif di versi ini", fontSize = T.meta, color = T.text3)
+                    Text("dibuat manual — terjadwal otomatis belum ada", fontSize = T.meta, color = T.text3)
                 }
             }
         }
@@ -309,49 +309,6 @@ fun GaleriPane(
 // berkategori + pencarian, tombol Hubungkan; yang sudah terhubung pindah ke
 // bagian atas. Data koneksi orang/ruang tetap lokal di HP.
 
-data class AppKonektor(val nama: String, val kategori: String, val ikon: Int, val desk: String)
-
-val KATALOG_KONEKTOR = listOf(
-    AppKonektor("Gmail", "Google", R.drawable.ic_ms_mail, "cari & baca email; kirim butuh izin"),
-    AppKonektor("Google Calendar", "Google", R.drawable.ic_ms_calendar_month, "jadwal & pengingat"),
-    AppKonektor("Google Drive", "Google", R.drawable.ic_ms_folder, "berkas & folder"),
-    AppKonektor("Google Docs", "Google", R.drawable.ic_ms_description, "tulis & sunting dokumen"),
-    AppKonektor("Google Sheets", "Google", R.drawable.ic_ms_table_chart, "tabel & laporan"),
-    AppKonektor("Google Slides", "Google", R.drawable.ic_ms_slideshow, "presentasi"),
-    AppKonektor("Google Contacts", "Google", R.drawable.ic_ms_contacts, "kontak"),
-    AppKonektor("Google Tasks", "Google", R.drawable.ic_ms_task_alt, "tugas & daftar"),
-    AppKonektor("Google Forms", "Google", R.drawable.ic_ms_edit_note, "formulir & survei"),
-    AppKonektor("Outlook Mail", "Microsoft", R.drawable.ic_ms_mail, "email Outlook"),
-    AppKonektor("Outlook Calendar", "Microsoft", R.drawable.ic_ms_calendar_month, "kalender Outlook"),
-    AppKonektor("Outlook Contacts", "Microsoft", R.drawable.ic_ms_contacts, "kontak Outlook"),
-    AppKonektor("Facebook", "Meta", R.drawable.ic_ms_groups, "profil & halaman"),
-    AppKonektor("Instagram", "Meta", R.drawable.ic_ms_photo_library, "foto & profil"),
-    AppKonektor("Instagram Messages", "Meta", R.drawable.ic_ms_chat, "pesan Instagram"),
-    AppKonektor("Messenger", "Meta", R.drawable.ic_ms_forum, "pesan Messenger"),
-    AppKonektor("Threads", "Meta", R.drawable.ic_ms_chat_bubble, "posting Threads"),
-    AppKonektor("Threads Messages", "Meta", R.drawable.ic_ms_chat, "pesan Threads"),
-    AppKonektor("WhatsApp", "Pesan", R.drawable.ic_ms_forum, "chat WhatsApp"),
-    AppKonektor("Telegram", "Pesan", R.drawable.ic_ms_send, "chat Telegram"),
-    AppKonektor("Slack", "Kerja", R.drawable.ic_ms_forum, "kanal & pesan kerja"),
-    AppKonektor("Notion", "Kerja", R.drawable.ic_ms_description, "catatan & halaman"),
-    AppKonektor("Zoom", "Kerja", R.drawable.ic_ms_video_call, "rapat video"),
-    AppKonektor("GitHub", "Developer", R.drawable.ic_ms_code, "repo, isu & PR"),
-    AppKonektor("Vercel", "Developer", R.drawable.ic_ms_cloud, "deploy situs"),
-    AppKonektor("Canva", "Desain", R.drawable.ic_ms_design_services, "desain grafis"),
-    AppKonektor("Figma", "Desain", R.drawable.ic_ms_draw, "desain UI"),
-    AppKonektor("Shopify", "Belanja", R.drawable.ic_ms_storefront, "toko online"),
-    AppKonektor("Stripe", "Belanja", R.drawable.ic_ms_payments, "pembayaran"),
-    AppKonektor("Spotify", "Hiburan", R.drawable.ic_ms_music_note, "musik & podcast"),
-    AppKonektor("YouTube", "Hiburan", R.drawable.ic_ms_play_circle, "video"),
-    AppKonektor("Peloton", "Kesehatan", R.drawable.ic_ms_fitness_center, "olahraga"),
-    AppKonektor("Withings", "Kesehatan", R.drawable.ic_ms_favorite, "kesehatan"),
-    AppKonektor("Philips Hue", "Rumah", R.drawable.ic_ms_lightbulb, "lampu pintar"),
-    AppKonektor("OpenTable", "Gaya hidup", R.drawable.ic_ms_restaurant, "reservasi restoran"),
-    AppKonektor("Ticketmaster", "Gaya hidup", R.drawable.ic_ms_confirmation_number, "tiket acara"),
-    AppKonektor("Expedia", "Gaya hidup", R.drawable.ic_ms_flight, "penerbangan & hotel"),
-    AppKonektor("Browser (bawaan)", "Bawaan", R.drawable.ic_ms_web, "buka & kendalikan web di HP")
-)
-
 @Composable
 fun KonektorTab(
     conns: List<Connection>, spaces: List<Space>, activityCount: Int,
@@ -466,7 +423,7 @@ fun KonektorTab(
                         }
                     }
                 }
-                item { EmptyNote("Katalog seperti Muse asli: aplikasi terhubung naik ke atas. Menyambungkan di sini menyimpan koneksi lokal di HP — OAuth penuh mengikuti akun provider kamu.") }
+                item { EmptyNote("Katalog seperti Muse asli: aplikasi terhubung naik ke atas. Ketuk Hubungkan untuk consent — OAuth berjalan bila Client ID terisi di Setelan > Konektor; selain itu hanya koneksi lokal.") }
             }
             if (spaces.isNotEmpty()) item { SectionCap("RUANG") }
             items(spaces.withIndex().toList()) { pair ->

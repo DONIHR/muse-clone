@@ -1,5 +1,15 @@
 # MusesAI — Status
 
+## v0.8 (2026-12-12) — desain classic-modern + OAuth konektor
+- Desain (perintah user): hitam pekat gradasi tipis `#050505->#0A0A0C->#151518`, garis lurus diagonal atas-kanan -> kiri-bawah (`x+y=c`) gradien putih tipis mewah (glow hero 0.42 + mikro 22dp alpha 0.045), watermark miring -40deg "Muses" tengah-kiri + "AI" kanan berpendar (shadow). Bulan/orb/bintang lama dihapus. Card: hitam gradien diagonal opak + border gradien putih + tekstur diagonal dalam panel; teks tajam (putih/#D6DCEC/#AEB8CC). Terverifikasi screenshot v14_chat (vision: garis + tulisan aura ada, tanpa bulan).
+- Lampiran (+): 4 tile Foto/Kamera/Video/File sama lebar, terbukti runtime v14_plus (dump bounds + vision).
+- Konektor: katalog 51 aplikasi berkategori (sebelumnya 38) + search + terhubung naik ke atas. Alur asli ditiru dari dex: katalog -> detail -> consent sheet -> Custom Tab OAuth (PKCE S256, state) -> deep link `musesai://oauth-callback` -> tukar token -> vault AES-GCM Android Keystore -> izin per konektor -> cabut/revoke. Client ID diisi di Setelan > Konektor (OAuth), tersimpan terenkripsi; TANPA client ID tidak pernah diklaim terhubung (Gmail consent terbukti berhenti di sheet Client ID, prefs Gmail=0; deep link palsu state-salah ditolak tanpa koneksi). Non-OAuth = koneksi lokal jujur berlabel.
+- Kabar: teks "3x sehari otomatis" diganti jujur "dibuat manual — terjadwal otomatis belum ada"; subtitle diperbaiki.
+- Skills Hermes: katalog (android-accessibility/adb/design-guidelines/fec-ui-design) + clone GitHub tervetting (claude-android-ninja, compose-kotlin kit, android-development, gh-* arsitektur/testing/permissions/edge-to-edge/adaptive) + skill lokal `android-frontier-design`. skills_list 61 -> 77.
+- Belum: OAuth live butuh Client ID asli user (tidak ada di server); pinch zoom WebView; push GitHub (gh belum login, tidak ada remote).
+- Commit lokal v0.8 di bawah; push menunggu token/remote user.
+
+
 ## v0.7 (2026-12-12) — kelengkapan batch
 - Kirim pesan: SATU gelembung user per kirim (sebelumnya loop per-URI + bubble tambahan). Replay riwayat ke agent memakai role asli via `pushMessage` (mapping error→assistant). Terverifikasi runtime: teks uji muncul tepat 1× di UI dump, screenshot v11_sent.
 - Persist sesi: snapshot chat aktif disimpan sebelum serialisasi; timestamp meta = waktu pesan terakhir per sesi (bukan 0L).
