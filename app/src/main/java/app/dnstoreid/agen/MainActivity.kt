@@ -270,6 +270,7 @@ private fun Home(autoRun: String? = null, modeState: androidx.compose.runtime.Mu
     var taskOpen by remember { mutableStateOf(false) }
     var connAdd by remember { mutableStateOf(false) }
     var consentApp by remember { mutableStateOf<AppKonektor?>(null) }
+    var loginApp by remember { mutableStateOf<String?>(null) } // konektor yang sedang login di browser bersama
     var clientIdFor by remember { mutableStateOf("") }
     var connMenuIdx by remember { mutableStateOf<Int?>(null) }
     var connPermIdx by remember { mutableStateOf<Int?>(null) }
@@ -896,35 +897,20 @@ private fun Home(autoRun: String? = null, modeState: androidx.compose.runtime.Mu
 
             // --- OAuth konektor: consent -> Custom Tab / client ID (tidak pernah klaim palsu) ---
             consentApp?.let { app ->
-                val provId = OAuth.providerFor(app.nama)?.id ?: app.nama
-                val cid = OAuth.clientIdProvider(ctx, provId).ifBlank { OAuth.clientId(ctx, app.nama) }
                 ConnectorConsentSheet(
                     app = app,
-                    sudahKonfig = cid.isNotBlank(),
+                    sudahKonfig = OAuth.clientIdProvider(ctx, OAuth.providerFor(app.nama)?.id ?: app.nama).isNotBlank(),
                     onClose = { consentApp = null },
                     onLanjut = {
+                        // ponytail: konektor bawaan = login di WebView bersama (LocalConnectorConsent asli). OAuth Client ID hanya kustom.
                         val target = app
                         consentApp = null
-                        if (!target.oauth) {
-                            if (conns.none { it.name == target.nama }) conns.add(Connection(target.nama, target.desk, true))
-                            else { val ix = conns.indexOfFirst { it.name == target.nama }; if (ix >= 0) conns[ix] = conns[ix].copy(connected = true) }
-                            connActivity.add("tersambung lokal dengan ${target.nama} (tanpa OAuth)" to System.currentTimeMillis())
-                            persist(); banner = "tersambung lokal dengan ${target.nama}"
-                        } else if (cid.isBlank()) {
-                            // ponytail: tanpa Client ID berhenti di sini — jangan buka auth yang pasti gagal
-                            clientIdFor = provId
-                            banner = "isi Client ID ${target.nama} dulu di Setelan > Konektor (OAuth)"
-                        } else {
-                            val verifier = OAuth.codeVerifier()
-                            val st = OAuth.state(target.nama)
-                            ctx.getSharedPreferences("oauth_vault", 0).edit()
-                                .putString("verifier_${target.nama}", verifier)
-                                .putString("state_${target.nama}", st)
-                                .putString("pending_app", target.nama).apply()
-                            val intent = OAuth.authIntent(ctx, target.nama, cid, verifier, st)
-                            if (intent == null) banner = "provider OAuth ${target.nama} tidak dikenal"
-                            else { runCatching { ctx.startActivity(intent) }.onFailure { banner = "gagal membuka browser: ${it.message}" } }
-                        }
+                        val site = situsUntuk(target.nama).ifBlank { target.situs }
+                        loginApp = target.nama
+                        human = true; agent.human.set(true)
+                        screen = 2
+                        scope.launch { agent.load(site.ifBlank { "https://www.google.com" }) }
+                        banner = "login ${target.nama} — masuk di browser, lalu Selesai login"
                     }
                 )
             }
@@ -1111,8 +1097,20 @@ private fun Home(autoRun: String? = null, modeState: androidx.compose.runtime.Mu
             Box(Modifier.fillMaxWidth().align(Alignment.TopCenter)) {
                 BrowserScreen(
                     agent.lastUrl, human,
+                    loginApp,
                     { human = !human; agent.human.set(human) },
-                    { scope.launch { thumb = agent.capture(); screen = 0 } }
+                    { scope.launch { thumb = agent.capture(); screen = 0 } },
+                    {
+                        val done = loginApp
+                        loginApp = null; human = false; agent.human.set(false)
+                        if (done != null) {
+                            if (conns.none { it.name == done }) conns.add(Connection(done, KATALOG_KONEKTOR.firstOrNull { it.nama == done }?.desk.orEmpty(), true))
+                            else { val ix = conns.indexOfFirst { it.name == done }; if (ix >= 0) conns[ix] = conns[ix].copy(connected = true) }
+                            connActivity.add("login selesai: $done (sesi browser bersama)" to System.currentTimeMillis())
+                            persist(); banner = "terhubung dengan $done"
+                        }
+                        screen = 0
+                    }
                 )
             }
         }
@@ -1707,7 +1705,7 @@ private fun BrowserCard(
 }
 
 @Composable
-private fun BrowserScreen(url: String, human: Boolean, onToggle: () -> Unit, onBack: () -> Unit) {
+private fun BrowserScreen(url: String, human: Boolean, loginApp: String? = null, onToggle: () -> Unit, onBack: () -> Unit, onLoginDone: () -> Unit = {}) {
     Row(
         Modifier.fillMaxWidth()
             .background(Brush.verticalGradient(listOf(Color(0xF21E293B), Color(0xD9101A33))))
@@ -1719,6 +1717,8 @@ private fun BrowserScreen(url: String, human: Boolean, onToggle: () -> Unit, onB
             url.ifBlank { "belum ada halaman" }, fontSize = T.meta, color = T.text2,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
         )
+        if (loginApp != null) PillBtn("Selesai", true, R.drawable.ic_ms_check) { onLoginDone() }
+        Spacer(Modifier.width(4.dp))
         PillBtn(if (human) "Kamu" else "Agen", true) { onToggle() }
     }
 }

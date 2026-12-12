@@ -423,7 +423,7 @@ fun KonektorTab(
                         }
                     }
                 }
-                item { EmptyNote("Katalog seperti Muse asli: aplikasi terhubung naik ke atas. Ketuk Hubungkan untuk consent — OAuth berjalan bila Client ID terisi di Setelan > Konektor; selain itu hanya koneksi lokal.") }
+                item { EmptyNote("Katalog seperti Muse asli: terhubung naik ke atas. Hubungkan = login di browser bersama (sesi situs = koneksi). OAuth Client ID hanya untuk konektor kustom di Setelan.") }
             }
             if (spaces.isNotEmpty()) item { SectionCap("RUANG") }
             items(spaces.withIndex().toList()) { pair ->

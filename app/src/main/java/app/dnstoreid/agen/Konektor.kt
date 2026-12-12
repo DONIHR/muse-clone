@@ -33,67 +33,131 @@ import androidx.compose.ui.unit.dp
  * katalog (`HatchConnectorCatalog*`) -> detail (`ConnectorDetails*`) ->
  * consent (`ConnectorConsentSheet`) -> auth Custom Tab (`ConnectorAuthSheet`) ->
  * izin per konektor (`HatchConnectorPermissionsScreenKt`).
- * OAuth sungguhan hanya bila client ID provider terisi (Setelan > Konektor);
- * tanpa itu Hubungkan membuka consent yang menjelaskan — tidak pernah palsu "terhubung".
+ * Konektor bawaan: login di browser bersama (Muse: LocalConnectorConsent).
+ * OAuth Client ID = jalur konektor kustom saja (Setelan > Konektor OAuth).
  */
 data class AppKonektor(
     val nama: String, val kategori: String, val ikon: Int, val desk: String,
+    val situs: String = "",
     val oauth: Boolean = OAuth.providerFor(nama) != null,
     val scopes: List<String> = OAuth.providerFor(nama)?.scopes.orEmpty()
 )
+/** Situs login tiap konektor bawaan (Muse asli: login di browser bersama, sesi tersimpan di WebView). */
+val SITUS_KONEKTOR: Map<String, String> = mapOf(
+    "Gmail" to "https://mail.google.com",
+    "Google Calendar" to "https://calendar.google.com",
+    "Google Drive" to "https://drive.google.com",
+    "Google Docs" to "https://docs.google.com",
+    "Google Sheets" to "https://sheets.google.com",
+    "Google Slides" to "https://slides.google.com",
+    "Google Contacts" to "https://contacts.google.com",
+    "Google Tasks" to "https://tasks.google.com",
+    "Google Forms" to "https://docs.google.com/forms",
+    "Outlook Mail" to "https://outlook.live.com/mail/",
+    "Outlook Calendar" to "https://outlook.live.com/calendar/",
+    "Outlook Contacts" to "https://outlook.live.com/people/",
+    "Facebook" to "https://www.facebook.com",
+    "Instagram" to "https://www.instagram.com",
+    "Instagram Messages" to "https://www.instagram.com/direct/inbox/",
+    "Messenger" to "https://www.messenger.com",
+    "Threads" to "https://www.threads.net",
+    "Threads Messages" to "https://www.threads.net",
+    "WhatsApp" to "https://web.whatsapp.com",
+    "Telegram" to "https://web.telegram.org",
+    "Slack" to "https://slack.com",
+    "Notion" to "https://www.notion.so/login",
+    "Zoom" to "https://zoom.us/signin",
+    "Asana" to "https://app.asana.com/login",
+    "Linear" to "https://linear.app/login",
+    "Linear Dev" to "https://linear.app/login",
+    "Dropbox" to "https://www.dropbox.com/login",
+    "Box" to "https://account.box.com/login",
+    "Zapier" to "https://zapier.com/login",
+    "GitHub" to "https://github.com/login",
+    "GitLab" to "https://gitlab.com/users/sign_in",
+    "Vercel" to "https://vercel.com/login",
+    "Replit" to "https://replit.com/login",
+    "Discord" to "https://discord.com/login",
+    "Reddit" to "https://www.reddit.com/login",
+    "Canva" to "https://www.canva.com/login",
+    "Figma" to "https://www.figma.com/login",
+    "Shopify" to "https://accounts.shopify.com",
+    "Stripe" to "https://dashboard.stripe.com/login",
+    "Amazon" to "https://www.amazon.com/ap/signin",
+    "Spotify" to "https://accounts.spotify.com/login",
+    "YouTube" to "https://www.youtube.com",
+    "Apple Music" to "https://music.apple.com",
+    "Peloton" to "https://www.onepeloton.com/login",
+    "Withings" to "https://account.withings.com",
+    "Philips Hue" to "https://www.philips-hue.com",
+    "Google Home" to "https://home.google.com",
+    "OpenTable" to "https://www.opentable.com/login",
+    "Ticketmaster" to "https://www.ticketmaster.com",
+    "Expedia" to "https://www.expedia.com",
+    "Browser (bawaan)" to "https://www.google.com",
+)
+
+fun situsUntuk(nama: String): String = SITUS_KONEKTOR[nama] ?: OAuth.providerFor(nama)?.let { when (it.id) {
+    "google" -> "https://accounts.google.com"; "microsoft" -> "https://login.microsoftonline.com"
+    "github" -> "https://github.com/login"; "slack" -> "https://slack.com/signin"
+    "notion" -> "https://www.notion.so/login"; "figma" -> "https://www.figma.com/login"
+    "spotify" -> "https://accounts.spotify.com/login"; "discord" -> "https://discord.com/login"
+    "dropbox" -> "https://www.dropbox.com/login"; else -> ""
+} } ?: ""
+
 
 val KATALOG_KONEKTOR = listOf(
-    AppKonektor("Gmail", "Google", R.drawable.ic_ms_mail, "cari & baca email; kirim butuh izin"),
-    AppKonektor("Google Calendar", "Google", R.drawable.ic_ms_calendar_month, "jadwal & pengingat"),
-    AppKonektor("Google Drive", "Google", R.drawable.ic_ms_folder, "berkas & folder"),
-    AppKonektor("Google Docs", "Google", R.drawable.ic_ms_description, "tulis & sunting dokumen"),
-    AppKonektor("Google Sheets", "Google", R.drawable.ic_ms_table_chart, "tabel & laporan"),
-    AppKonektor("Google Slides", "Google", R.drawable.ic_ms_slideshow, "presentasi"),
-    AppKonektor("Google Contacts", "Google", R.drawable.ic_ms_contacts, "kontak"),
-    AppKonektor("Google Tasks", "Google", R.drawable.ic_ms_task_alt, "tugas & daftar"),
-    AppKonektor("Google Forms", "Google", R.drawable.ic_ms_edit_note, "formulir & survei"),
-    AppKonektor("Outlook Mail", "Microsoft", R.drawable.ic_ms_mail, "email Outlook"),
-    AppKonektor("Outlook Calendar", "Microsoft", R.drawable.ic_ms_calendar_month, "kalender Outlook"),
-    AppKonektor("Outlook Contacts", "Microsoft", R.drawable.ic_ms_contacts, "kontak Outlook"),
-    AppKonektor("Facebook", "Meta", R.drawable.ic_ms_groups, "profil & halaman"),
-    AppKonektor("Instagram", "Meta", R.drawable.ic_ms_photo_library, "foto & profil"),
-    AppKonektor("Instagram Messages", "Meta", R.drawable.ic_ms_chat, "pesan Instagram"),
-    AppKonektor("Messenger", "Meta", R.drawable.ic_ms_forum, "pesan Messenger"),
-    AppKonektor("Threads", "Meta", R.drawable.ic_ms_chat_bubble, "posting Threads"),
-    AppKonektor("Threads Messages", "Meta", R.drawable.ic_ms_chat, "pesan Threads"),
-    AppKonektor("WhatsApp", "Pesan", R.drawable.ic_ms_forum, "chat WhatsApp"),
-    AppKonektor("Telegram", "Pesan", R.drawable.ic_ms_send, "chat Telegram"),
-    AppKonektor("Slack", "Kerja", R.drawable.ic_ms_forum, "kanal & pesan kerja"),
-    AppKonektor("Notion", "Kerja", R.drawable.ic_ms_description, "catatan & halaman"),
-    AppKonektor("Zoom", "Kerja", R.drawable.ic_ms_video_call, "rapat video"),
-    AppKonektor("Asana", "Kerja", R.drawable.ic_ms_task_alt, "tugas tim & proyek"),
-    AppKonektor("Linear", "Kerja", R.drawable.ic_ms_code, "isu & rencana produk"),
-    AppKonektor("Dropbox", "Kerja", R.drawable.ic_ms_folder, "berkas cloud"),
-    AppKonektor("Box", "Kerja", R.drawable.ic_ms_folder, "berkas tim"),
-    AppKonektor("Zapier", "Kerja", R.drawable.ic_ms_hub, "otomasi antar aplikasi"),
-    AppKonektor("GitHub", "Developer", R.drawable.ic_ms_code, "repo, isu & PR"),
-    AppKonektor("GitLab", "Developer", R.drawable.ic_ms_code, "repo & pipeline"),
-    AppKonektor("Vercel", "Developer", R.drawable.ic_ms_cloud, "deploy situs"),
-    AppKonektor("Replit", "Developer", R.drawable.ic_ms_code, "lingkungan ngoding"),
-    AppKonektor("Linear Dev", "Developer", R.drawable.ic_ms_terminal, "deploy & insiden"),
-    AppKonektor("Discord", "Komunitas", R.drawable.ic_ms_forum, "server & pesan komunitas"),
-    AppKonektor("Reddit", "Komunitas", R.drawable.ic_ms_forum, "posting & komentar"),
-    AppKonektor("Canva", "Desain", R.drawable.ic_ms_design_services, "desain grafis"),
-    AppKonektor("Figma", "Desain", R.drawable.ic_ms_draw, "desain UI"),
-    AppKonektor("Shopify", "Belanja", R.drawable.ic_ms_storefront, "toko online"),
-    AppKonektor("Stripe", "Belanja", R.drawable.ic_ms_payments, "pembayaran"),
-    AppKonektor("Amazon", "Belanja", R.drawable.ic_ms_storefront, "belanja & pesanan"),
-    AppKonektor("Spotify", "Hiburan", R.drawable.ic_ms_music_note, "musik & podcast"),
-    AppKonektor("YouTube", "Hiburan", R.drawable.ic_ms_play_circle, "video"),
-    AppKonektor("Apple Music", "Hiburan", R.drawable.ic_ms_music_note, "musik streaming"),
-    AppKonektor("Peloton", "Kesehatan", R.drawable.ic_ms_fitness_center, "olahraga"),
-    AppKonektor("Withings", "Kesehatan", R.drawable.ic_ms_favorite, "kesehatan"),
-    AppKonektor("Philips Hue", "Rumah", R.drawable.ic_ms_lightbulb, "lampu pintar"),
-    AppKonektor("Google Home", "Rumah", R.drawable.ic_ms_home, "perangkat rumah"),
-    AppKonektor("OpenTable", "Gaya hidup", R.drawable.ic_ms_restaurant, "reservasi restoran"),
-    AppKonektor("Ticketmaster", "Gaya hidup", R.drawable.ic_ms_confirmation_number, "tiket acara"),
-    AppKonektor("Expedia", "Gaya hidup", R.drawable.ic_ms_flight, "penerbangan & hotel"),
-    AppKonektor("Browser (bawaan)", "Bawaan", R.drawable.ic_ms_web, "buka & kendalikan web di HP")
+    AppKonektor("Gmail", "Google", R.drawable.ic_ms_mail, "cari & baca email; kirim butuh izin", situs = "https://mail.google.com"),
+    AppKonektor("Google Calendar", "Google", R.drawable.ic_ms_calendar_month, "jadwal & pengingat", situs = "https://calendar.google.com"),
+    AppKonektor("Google Drive", "Google", R.drawable.ic_ms_folder, "berkas & folder", situs = "https://drive.google.com"),
+    AppKonektor("Google Docs", "Google", R.drawable.ic_ms_description, "tulis & sunting dokumen", situs = "https://docs.google.com"),
+    AppKonektor("Google Sheets", "Google", R.drawable.ic_ms_table_chart, "tabel & laporan", situs = "https://sheets.google.com"),
+    AppKonektor("Google Slides", "Google", R.drawable.ic_ms_slideshow, "presentasi", situs = "https://slides.google.com"),
+    AppKonektor("Google Contacts", "Google", R.drawable.ic_ms_contacts, "kontak", situs = "https://contacts.google.com"),
+    AppKonektor("Google Tasks", "Google", R.drawable.ic_ms_task_alt, "tugas & daftar", situs = "https://tasks.google.com"),
+    AppKonektor("Google Forms", "Google", R.drawable.ic_ms_edit_note, "formulir & survei", situs = "https://docs.google.com/forms"),
+    AppKonektor("Outlook Mail", "Microsoft", R.drawable.ic_ms_mail, "email Outlook", situs = "https://outlook.live.com/mail/"),
+    AppKonektor("Outlook Calendar", "Microsoft", R.drawable.ic_ms_calendar_month, "kalender Outlook", situs = "https://outlook.live.com/calendar/"),
+    AppKonektor("Outlook Contacts", "Microsoft", R.drawable.ic_ms_contacts, "kontak Outlook", situs = "https://outlook.live.com/people/"),
+    AppKonektor("Facebook", "Meta", R.drawable.ic_ms_groups, "profil & halaman", situs = "https://www.facebook.com"),
+    AppKonektor("Instagram", "Meta", R.drawable.ic_ms_photo_library, "foto & profil", situs = "https://www.instagram.com"),
+    AppKonektor("Instagram Messages", "Meta", R.drawable.ic_ms_chat, "pesan Instagram", situs = "https://www.instagram.com/direct/inbox/"),
+    AppKonektor("Messenger", "Meta", R.drawable.ic_ms_forum, "pesan Messenger", situs = "https://www.messenger.com"),
+    AppKonektor("Threads", "Meta", R.drawable.ic_ms_chat_bubble, "posting Threads", situs = "https://www.threads.net"),
+    AppKonektor("Threads Messages", "Meta", R.drawable.ic_ms_chat, "pesan Threads", situs = "https://www.threads.net"),
+    AppKonektor("WhatsApp", "Pesan", R.drawable.ic_ms_forum, "chat WhatsApp", situs = "https://web.whatsapp.com"),
+    AppKonektor("Telegram", "Pesan", R.drawable.ic_ms_send, "chat Telegram", situs = "https://web.telegram.org"),
+    AppKonektor("Slack", "Kerja", R.drawable.ic_ms_forum, "kanal & pesan kerja", situs = "https://slack.com"),
+    AppKonektor("Notion", "Kerja", R.drawable.ic_ms_description, "catatan & halaman", situs = "https://www.notion.so/login"),
+    AppKonektor("Zoom", "Kerja", R.drawable.ic_ms_video_call, "rapat video", situs = "https://zoom.us/signin"),
+    AppKonektor("Asana", "Kerja", R.drawable.ic_ms_task_alt, "tugas tim & proyek", situs = "https://app.asana.com/login"),
+    AppKonektor("Linear", "Kerja", R.drawable.ic_ms_code, "isu & rencana produk", situs = "https://linear.app/login"),
+    AppKonektor("Dropbox", "Kerja", R.drawable.ic_ms_folder, "berkas cloud", situs = "https://www.dropbox.com/login"),
+    AppKonektor("Box", "Kerja", R.drawable.ic_ms_folder, "berkas tim", situs = "https://account.box.com/login"),
+    AppKonektor("Zapier", "Kerja", R.drawable.ic_ms_hub, "otomasi antar aplikasi", situs = "https://zapier.com/login"),
+    AppKonektor("GitHub", "Developer", R.drawable.ic_ms_code, "repo, isu & PR", situs = "https://github.com/login"),
+    AppKonektor("GitLab", "Developer", R.drawable.ic_ms_code, "repo & pipeline", situs = "https://gitlab.com/users/sign_in"),
+    AppKonektor("Vercel", "Developer", R.drawable.ic_ms_cloud, "deploy situs", situs = "https://vercel.com/login"),
+    AppKonektor("Replit", "Developer", R.drawable.ic_ms_code, "lingkungan ngoding", situs = "https://replit.com/login"),
+    AppKonektor("Linear Dev", "Developer", R.drawable.ic_ms_terminal, "deploy & insiden", situs = "https://linear.app/login"),
+    AppKonektor("Discord", "Komunitas", R.drawable.ic_ms_forum, "server & pesan komunitas", situs = "https://discord.com/login"),
+    AppKonektor("Reddit", "Komunitas", R.drawable.ic_ms_forum, "posting & komentar", situs = "https://www.reddit.com/login"),
+    AppKonektor("Canva", "Desain", R.drawable.ic_ms_design_services, "desain grafis", situs = "https://www.canva.com/login"),
+    AppKonektor("Figma", "Desain", R.drawable.ic_ms_draw, "desain UI", situs = "https://www.figma.com/login"),
+    AppKonektor("Shopify", "Belanja", R.drawable.ic_ms_storefront, "toko online", situs = "https://accounts.shopify.com"),
+    AppKonektor("Stripe", "Belanja", R.drawable.ic_ms_payments, "pembayaran", situs = "https://dashboard.stripe.com/login"),
+    AppKonektor("Amazon", "Belanja", R.drawable.ic_ms_storefront, "belanja & pesanan", situs = "https://www.amazon.com/ap/signin"),
+    AppKonektor("Spotify", "Hiburan", R.drawable.ic_ms_music_note, "musik & podcast", situs = "https://accounts.spotify.com/login"),
+    AppKonektor("YouTube", "Hiburan", R.drawable.ic_ms_play_circle, "video", situs = "https://www.youtube.com"),
+    AppKonektor("Apple Music", "Hiburan", R.drawable.ic_ms_music_note, "musik streaming", situs = "https://music.apple.com"),
+    AppKonektor("Peloton", "Kesehatan", R.drawable.ic_ms_fitness_center, "olahraga", situs = "https://www.onepeloton.com/login"),
+    AppKonektor("Withings", "Kesehatan", R.drawable.ic_ms_favorite, "kesehatan", situs = "https://account.withings.com"),
+    AppKonektor("Philips Hue", "Rumah", R.drawable.ic_ms_lightbulb, "lampu pintar", situs = "https://www.philips-hue.com"),
+    AppKonektor("Google Home", "Rumah", R.drawable.ic_ms_home, "perangkat rumah", situs = "https://home.google.com"),
+    AppKonektor("OpenTable", "Gaya hidup", R.drawable.ic_ms_restaurant, "reservasi restoran", situs = "https://www.opentable.com/login"),
+    AppKonektor("Ticketmaster", "Gaya hidup", R.drawable.ic_ms_confirmation_number, "tiket acara", situs = "https://www.ticketmaster.com"),
+    AppKonektor("Expedia", "Gaya hidup", R.drawable.ic_ms_flight, "penerbangan & hotel", situs = "https://www.expedia.com"),
+    AppKonektor("Browser (bawaan)", "Bawaan", R.drawable.ic_ms_web, "buka & kendalikan web di HP", situs = "https://www.google.com")
 )
 
 /** Consent sheet sebelum Custom Tab dibuka (ConnectorConsentSheetKey di asli). */
@@ -111,32 +175,22 @@ fun ConnectorConsentSheet(app: AppKonektor, sudahKonfig: Boolean, onClose: () ->
             Column {
                 Text(app.nama, fontSize = T.body, fontWeight = FontWeight.SemiBold, color = T.text)
                 Text(app.desk, fontSize = T.meta, color = T.text3)
-                Text("${app.kategori} · ${if (app.oauth) "OAuth 2.0" else "tanpa OAuth langsung"}", fontSize = T.meta, color = T.text3)
+                Text("${app.kategori} · ${if (app.situs.isNotBlank()) "login di browser bersama" else if (app.oauth) "OAuth 2.0" else "sesi situs"}", fontSize = T.meta, color = T.text3)
             }
         }
-        if (app.oauth) {
-            Text("Agen akan bisa:", fontSize = T.label, fontWeight = FontWeight.SemiBold, color = T.text, modifier = Modifier.padding(bottom = 4.dp))
-            app.scopes.take(8).forEach { s -> Text("• $s", fontSize = T.meta, color = T.text2, modifier = Modifier.padding(start = 4.dp, bottom = 2.dp)) }
-            Text(
-                "Persetujuan di browser provider. Token disimpan terenkripsi (Android Keystore) di HP ini, bisa dicabut kapan saja dari menu koneksi.",
-                fontSize = T.meta, color = T.text3, modifier = Modifier.padding(top = 6.dp, bottom = 10.dp)
-            )
-        } else {
-            Text(
-                "Konektor ini belum punya jalur OAuth langsung di versi ini. Hubungkan akan menyimpan koneksi lokal berizin — agen tidak akan mengklaim bisa mengakses akunmu.",
-                fontSize = T.meta, color = T.text2, modifier = Modifier.padding(bottom = 10.dp)
-            )
-        }
-        if (!sudahKonfig && app.oauth) {
-            Text(
-                "Butuh Client ID provider sekali: isi di Setelan > Konektor (OAuth), atau tombol lanjut akan membuka penjelasan. Tanpa itu tidak ada yang dikirim.",
-                fontSize = T.meta, color = T.warn, modifier = Modifier.padding(bottom = 10.dp)
-            )
-        }
+        // ponytail: konektor bawaan = login di WebView bersama (sesi = cookie situs). OAuth Client ID hanya jalur kustom di Setelan.
+        Text("Cara hubungkan:", fontSize = T.label, fontWeight = FontWeight.SemiBold, color = T.text, modifier = Modifier.padding(bottom = 4.dp))
+        Text("1. Ketuk Mulai login — situs ${app.nama} dibuka di browser HP ini.", fontSize = T.meta, color = T.text2, modifier = Modifier.padding(start = 4.dp, bottom = 2.dp))
+        Text("2. Login seperti biasa (termasuk 2FA/kode). Sesi tersimpan di browser bersama, sama seperti Muse.", fontSize = T.meta, color = T.text2, modifier = Modifier.padding(start = 4.dp, bottom = 2.dp))
+        Text("3. Setelah masuk, ketuk Selesai login di layar browser — konektor ditandai terhubung. Agen hanya bekerja lewat izin per aksi.", fontSize = T.meta, color = T.text2, modifier = Modifier.padding(start = 4.dp, bottom = 10.dp))
+        if (app.oauth) Text(
+            "Izin API (OAuth) hanya dipakai konektor kustom: " + app.scopes.take(4).joinToString(", "),
+            fontSize = T.meta, color = T.text3, modifier = Modifier.padding(bottom = 10.dp)
+        )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End) {
             PillBtn("Batal", false) { onClose() }
             Spacer(Modifier.width(8.dp))
-            PillBtn(if (app.oauth) "Lanjut ke browser" else "Hubungkan lokal", true, R.drawable.ic_ms_link) { onLanjut() }
+            PillBtn("Mulai login", true, R.drawable.ic_ms_link) { onLanjut() }
         }
     }
 }
