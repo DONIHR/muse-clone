@@ -37,6 +37,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -271,6 +273,8 @@ private fun Home(autoRun: String? = null, modeState: androidx.compose.runtime.Mu
     var connAdd by remember { mutableStateOf(false) }
     var consentApp by remember { mutableStateOf<AppKonektor?>(null) }
     var loginApp by remember { mutableStateOf<String?>(null) } // konektor yang sedang login di browser bersama
+    var authDone by remember { mutableStateOf(Auth.loggedIn(ctx)) } // gate login lokal (NativeLogin/AccountRecovery, tanpa age verification)
+    var browserBig by remember { mutableStateOf(false) } // false=kecil (sheet bawah), true=besar (hampir layar penuh)
     var clientIdFor by remember { mutableStateOf("") }
     var connMenuIdx by remember { mutableStateOf<Int?>(null) }
     var connPermIdx by remember { mutableStateOf<Int?>(null) }
@@ -598,6 +602,12 @@ private fun Home(autoRun: String? = null, modeState: androidx.compose.runtime.Mu
         }
     }
 
+    if (!authDone) {
+        Box(Modifier.fillMaxSize().background(T.bgDeep).windowInsetsPadding(WindowInsets.statusBars)) {
+            AuthScreen { authDone = true }
+        }
+        return
+    }
     if (appLockOn) {
         var unlocked by remember { mutableStateOf(false) }
         if (!unlocked) {
@@ -614,9 +624,12 @@ private fun Home(autoRun: String? = null, modeState: androidx.compose.runtime.Mu
         }
     }
     Box(Modifier.fillMaxSize()) {
+        // Browser: di bawah status bar, di atas tombol bawah. Kecil = 62% tinggi dengan handle; besar = hampir penuh (tetap hormati inset).
+        val browserMod = if (screen == 2 && !browserBig) Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.62f)
+            else Modifier.fillMaxSize()
         AndroidView(
             factory = { c -> WebView(c).apply { setBackgroundColor(0xFF05040C.toInt()); agent.attach(this) } },
-            modifier = Modifier.fillMaxSize()
+            modifier = browserMod.windowInsetsPadding(WindowInsets.statusBars).windowInsetsPadding(WindowInsets.navigationBars)
         )
 
         if (screen != 2) Box(Modifier.fillMaxSize().background(T.ink)) {
@@ -747,6 +760,7 @@ private fun Home(autoRun: String? = null, modeState: androidx.compose.runtime.Mu
                                 base = ""; key = ""; model = ""; confirmErase = false; setStep = null; screen = 0; dest = Dest.CHAT; banner = "data dihapus — mulai baru"
                             },
                             onLogout = {
+                                Auth.logOut(ctx); authDone = false
                                 chatBySession.clear(); sessions.clear(); sessions.add(0); sessionId = 0; chat.clear(); acts.clear(); agent.reset(); persistSesi()
                                 setStep = null; screen = 0; dest = Dest.CHAT; banner = "keluar — sesi lokal dibersihkan"
                             },
@@ -1094,10 +1108,12 @@ private fun Home(autoRun: String? = null, modeState: androidx.compose.runtime.Mu
         }
 
         if (screen == 2) {
-            Box(Modifier.fillMaxWidth().align(Alignment.TopCenter)) {
+            Box(Modifier.fillMaxWidth().align(if (browserBig) Alignment.TopCenter else Alignment.BottomCenter)
+                .windowInsetsPadding(WindowInsets.statusBars).windowInsetsPadding(WindowInsets.navigationBars)) {
                 BrowserScreen(
                     agent.lastUrl, human,
-                    loginApp,
+                    loginApp, browserBig,
+                    { browserBig = !browserBig },
                     { human = !human; agent.human.set(human) },
                     { scope.launch { thumb = agent.capture(); screen = 0 } },
                     {
@@ -1705,21 +1721,27 @@ private fun BrowserCard(
 }
 
 @Composable
-private fun BrowserScreen(url: String, human: Boolean, loginApp: String? = null, onToggle: () -> Unit, onBack: () -> Unit, onLoginDone: () -> Unit = {}) {
-    Row(
+private fun BrowserScreen(url: String, human: Boolean, loginApp: String? = null, big: Boolean = false, onExpand: () -> Unit = {}, onToggle: () -> Unit, onBack: () -> Unit, onLoginDone: () -> Unit = {}) {
+    Column(
         Modifier.fillMaxWidth()
             .background(Brush.verticalGradient(listOf(Color(0xF21E293B), Color(0xD9101A33))))
-            .padding(horizontal = 6.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 6.dp, vertical = 6.dp)
     ) {
+    if (!big) Box(Modifier.fillMaxWidth().padding(bottom = 4.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.width(36.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(T.text3.copy(alpha = 0.6f)))
+    }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         IconTap(R.drawable.ic_ms_close, "tutup browser", T.text, 18.dp) { onBack() }
         Text(
             url.ifBlank { "belum ada halaman" }, fontSize = T.meta, color = T.text2,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
         )
+        IconTap(if (big) R.drawable.ic_ms_close_fullscreen else R.drawable.ic_ms_open_in_full, if (big) "perkecil browser" else "perbesar browser", T.text, 18.dp) { onExpand() }
+        Spacer(Modifier.width(4.dp))
         if (loginApp != null) PillBtn("Selesai", true, R.drawable.ic_ms_check) { onLoginDone() }
         Spacer(Modifier.width(4.dp))
         PillBtn(if (human) "Kamu" else "Agen", true) { onToggle() }
+    }
     }
 }
 
