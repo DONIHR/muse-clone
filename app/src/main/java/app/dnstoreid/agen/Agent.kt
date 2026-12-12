@@ -252,7 +252,16 @@ class Agent {
             )
     }
 
-    val tools: JSONArray get() = schema()
+    @Volatile var toolsAktif: Set<String> = setOf("open_url", "read_page", "click_text", "click_xy", "type_text", "press_key")
+    val tools: JSONArray get() {
+        val all = schema(); val out = JSONArray()
+        for (i in 0 until all.length()) {
+            val o = all.optJSONObject(i) ?: continue
+            val n = o.optJSONObject("function")?.optString("name").orEmpty()
+            if (n in toolsAktif) out.put(o)
+        }
+        return out
+    }
 
     private fun guard(): String? =
         if (human.get()) "DIBATALKAN: pengguna sedang memegang kendali (ambil alih)." else null

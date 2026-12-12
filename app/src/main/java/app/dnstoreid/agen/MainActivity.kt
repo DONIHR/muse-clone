@@ -1,6 +1,16 @@
 package app.dnstoreid.agen
 
 import android.content.Intent
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import java.io.File
+import java.io.FileOutputStream
 import android.graphics.Bitmap
 import android.os.Bundle
 import android.speech.RecognizerIntent
@@ -57,8 +67,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -88,7 +100,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
-data class Msg(val role: String, val text: String)
+data class Msg(val role: String, val text: String, val at: Long = System.currentTimeMillis(), val uri: String? = null)
 data class Act(val icon: Int, val text: String)
 data class Idea(val title: String, val body: String)
 data class Goal(
@@ -172,7 +184,11 @@ fun Shell(autoRun: String? = null) {
         primary = T.acc1, secondary = T.acc2, background = T.bgDeep, surface = T.bgMid,
         onPrimary = T.onAcc, onBackground = T.text, onSurface = T.text
     )
-    MaterialTheme(colorScheme = scheme) { Home(autoRun, mode, onModeChange = { mode.value = it }) }
+    val density = LocalDensity.current
+    val fixedDensity = androidx.compose.ui.unit.Density(density.density, 1f)
+    CompositionLocalProvider(LocalDensity provides fixedDensity) {
+        MaterialTheme(colorScheme = scheme) { Home(autoRun, mode, onModeChange = { mode.value = it }) }
+    }
 }
 
 @Composable
@@ -200,6 +216,29 @@ private fun Home(autoRun: String? = null, modeState: androidx.compose.runtime.Mu
     var appMode by remember { mutableStateOf(modeState?.value ?: prefs.getInt("appMode", 2)) }
     LaunchedEffect(appMode) { onModeChange?.invoke(appMode) }
     var chatTheme by remember { mutableStateOf(prefs.getInt("chatTheme", 0)) }
+    var riwayatOpen by remember { mutableStateOf(false) }
+    var sheet by remember { mutableStateOf<String?>(null) } // "skill" | "tools" | "riwayat" | "lampiran"
+    val sessions = remember { mutableStateListOf<Int>() }
+    var sessionId by remember { mutableStateOf(0) }
+    val chatBySession = remember { mutableStateMapOf<Int, MutableList<Msg>>() }
+    val skillAktif = remember { mutableStateListOf("Browser") }
+    val toolsAktif = remember { mutableStateListOf("open_url", "read_page", "click_text", "click_xy", "type_text", "press_key") }
+    val lampiran = remember { mutableStateListOf<Uri>() }
+    var avatarBmp by remember { mutableStateOf<Bitmap?>(null) }
+    var agentAvatar by remember { mutableStateOf(prefs.getInt("agentAvatar", 1)) }
+    val ctx2 = LocalContext.current
+    fun persistSesi() {
+        val o = org.json.JSONObject()
+        chatBySession.forEach { (id, msgs) ->
+            val arr = org.json.JSONArray()
+            msgs.forEach { arr.put(org.json.JSONObject().put("r", it.role).put("t", it.text).put("a", it.at).put("u", it.uri.orEmpty())) }
+            o.put("s$id", arr.toString())
+        }
+        val meta = org.json.JSONArray()
+        sessions.forEach { meta.put(org.json.JSONObject().put("id", it).put("at", 0L)) }
+        prefs.edit().putString("chatSessions", o.toString()).putString("sessionMeta", meta.toString())
+            .putInt("sessionId", sessionId).putInt("agentAvatar", agentAvatar).apply()
+    }
     val perms = remember { androidx.compose.runtime.mutableStateMapOf<String, String>() }
     val permHistory = remember { mutableStateListOf<Triple<String, String, Long>>() }
     val connActivity = remember { mutableStateListOf<Pair<String, Long>>() }
@@ -261,6 +300,7 @@ private fun Home(autoRun: String? = null, modeState: androidx.compose.runtime.Mu
             .putString("feedPrompt", feedPrompt).putString("linkName", linkName)
             .putInt("appMode", appMode).putInt("chatTheme", chatTheme).putBoolean("approval", agent.approvalRequired)
             .apply()
+        persistSesi()
     }
 
     fun save() {
@@ -350,10 +390,32 @@ private fun Home(autoRun: String? = null, modeState: androidx.compose.runtime.Mu
     }
 
     fun send(text: String) {
-        if (text.isBlank() || busy) return
-        chat.add(Msg("user", text))
-        agent.pushUser(text)
-        run(text, false)
+        if ((text.isBlank() && lampiran.isEmpty()) || busy) return
+        val uris = lampiran.toList(); lampiran.clear()
+        val isi = text.ifBlank { if (uris.isNotEmpty()) "(terlampir ${uris.size} file)" else text }
+        uris.forEach { chat.add(Msg("user", isi, uri = it.toString())) }
+        chat.add(Msg("user", isi))
+        agent.pushUser(isi + uris.joinToString(" ") { "\n[lampiran: $it]" })
+        chatBySession.getOrPut(sessionId) { mutableListOf() }.clear()
+        chatBySession[sessionId]?.addAll(chat)
+        persistSesi()
+        run(isi, false)
+    }
+
+    fun switchSession(id: Int) {
+        chatBySession[sessionId] = chat.toMutableList()
+        sessionId = id
+        chat.clear(); chat.addAll(chatBySession.getOrPut(id) { mutableListOf() })
+        agent.reset()
+        // ponytail: riwayat model dimuat ulang dari pesan sesi ini (tanpa tool_calls)
+        chat.forEach { agent.pushUser(it.text) }
+        persistSesi()
+    }
+    fun newSession() {
+        val id = (sessions.maxOrNull() ?: -1) + 1
+        sessions.add(id)
+        switchSession(id)
+        dest = Dest.CHAT; riwayatOpen = false
     }
 
     val recognizer = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
@@ -422,6 +484,27 @@ private fun Home(autoRun: String? = null, modeState: androidx.compose.runtime.Mu
                 connActivity.add(o.optString("t") to o.optLong("a"))
             }
         }
+        runCatching {
+            val all = JSONObject(prefs.getString("chatSessions", "{}"))
+            all.keys().forEach { k ->
+                val arr = JSONArray(all.optString(k, "[]"))
+                val list = mutableListOf<Msg>()
+                for (i in 0 until arr.length()) { val o = arr.getJSONObject(i)
+                    list.add(Msg(o.optString("r"), o.optString("t"), o.optLong("a"), o.optString("u").ifBlank { null })) }
+                val id = k.removePrefix("s").toIntOrNull() ?: 0
+                chatBySession[id] = list
+            }
+            val meta = JSONArray(prefs.getString("sessionMeta", "[]"))
+            for (i in 0 until meta.length()) sessions.add(meta.getJSONObject(i).optInt("id"))
+            sessionId = prefs.getInt("sessionId", 0)
+            if (sessions.isEmpty()) { sessions.add(sessionId); chatBySession.getOrPut(sessionId) { mutableListOf() } }
+            val cur = chatBySession[sessionId]
+            if (cur != null) { chat.clear(); chat.addAll(cur) }
+        }
+        runCatching {
+            val f = File(ctx2.filesDir, "user_avatar.png")
+            if (f.exists()) avatarBmp = BitmapFactory.decodeFile(f.absolutePath)
+        }
         agent.approvalRequired = prefs.getBoolean("approval", agent.approvalRequired)
         if (base.isNotBlank() && key.isNotBlank()) loadModels()
     }
@@ -468,7 +551,7 @@ private fun Home(autoRun: String? = null, modeState: androidx.compose.runtime.Mu
 
         if (screen != 2) Box(Modifier.fillMaxSize().background(T.ink)) {
             MeshGradient()
-            Column(Modifier.fillMaxSize().imePadding().windowInsetsPadding(WindowInsets.statusBars)) {
+            Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
                 Header(
                     model = model,
                     human = human,
@@ -555,11 +638,11 @@ private fun Home(autoRun: String? = null, modeState: androidx.compose.runtime.Mu
                             onTheme = { chatTheme = it; persist() },
                             onPerms = { screen = 0; permScreen = true },
                             onBack = { screen = 0; save() },
-                            onReset = { agent.reset(); chat.clear(); acts.clear(); banner = "percakapan baru" }
+                            onReset = { agent.reset(); chat.clear(); acts.clear(); chatBySession[sessionId]?.clear(); persistSesi(); banner = "percakapan baru" }
                         )
                         dest == Dest.CHAT -> ChatTab(
                             chat, acts, thumb, human, agent.pendingAction, agent.lastUrl, agent.lastTitle,
-                            listState, busy, chatTheme,
+                            listState, busy, chatTheme, avatarBmp, agentAvatar,
                             onOpenBrowser = { screen = 2 },
                             onTakeOver = { screen = 2; human = true; agent.human.set(true) },
                             onUse = { input = it; dest = Dest.CHAT },
@@ -621,8 +704,38 @@ private fun Home(autoRun: String? = null, modeState: androidx.compose.runtime.Mu
                             onMenu = { i -> connMenuIdx = i },
                             onAdd = { connAdd = true },
                             onActivity = { connActOpen = true },
-                            onSpaceMenu = { i -> spaceMenuIdx = i }
+                            onSpaceMenu = { i -> spaceMenuIdx = i },
+                            onConnectApp = { nama, desk, _ ->
+                                if (conns.none { it.name == nama }) {
+                                    conns.add(Connection(nama, desk, true))
+                                } else {
+                                    val ix = conns.indexOfFirst { it.name == nama }
+                                    if (ix >= 0) conns[ix] = conns[ix].copy(connected = true)
+                                }
+                                connActivity.add("tersambung dengan $nama" to System.currentTimeMillis())
+                                persist()
+                                banner = "tersambung dengan $nama"
+                            }
                         )
+                        riwayatOpen -> RiwayatPane(
+                            sesi = sessions.map { it to System.currentTimeMillis() },
+                            judulAktif = { chat.lastOrNull { it.role == "user" }?.text.orEmpty() },
+                            onPick = { id -> riwayatOpen = false; switchSession(id); "" },
+                            onNew = { newSession() },
+                            onDelete = { id ->
+                                chatBySession.remove(id); sessions.remove(id)
+                                if (id == sessionId) { val n = sessions.firstOrNull() ?: 0; if (sessions.isEmpty()) sessions.add(0); switchSession(n) }
+                                persistSesi()
+                            },
+                            onBack = { riwayatOpen = false }
+                        )
+                        dest == Dest.SKILL -> SkillPane(skillAktif.toList(), onToggle = { n ->
+                            if (n in skillAktif) skillAktif.remove(n) else skillAktif.add(n)
+                        })
+                        dest == Dest.TOOLS -> ToolsPane(toolsAktif.toList(), onToggle = { n ->
+                            if (n in toolsAktif) toolsAktif.remove(n) else toolsAktif.add(n)
+                            agent.toolsAktif = toolsAktif.toSet()
+                        })
                         else -> CariTab(query, chat, goals, lib, bullets) { d -> dest = d }
                     }
                 }
@@ -657,7 +770,7 @@ private fun Home(autoRun: String? = null, modeState: androidx.compose.runtime.Mu
             }
 
             Column(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().imePadding()
                     .background(Brush.verticalGradient(listOf(Color.Transparent, Pal.fadeEnd.value)))
             ) {
                 if (dest == Dest.CHAT && screen == 0) {
@@ -665,8 +778,13 @@ private fun Home(autoRun: String? = null, modeState: androidx.compose.runtime.Mu
                         input = input,
                         onInput = { input = it },
                         busy = busy,
+                        lampiran = lampiran.toList(),
+                        onLampiran = { ku -> lampiran.add(ku) },
+                        onHapusLampiran = { u -> lampiran.remove(u) },
                         onSend = { send(input); input = "" },
                         onStop = { stop() },
+                        onAvatar = { avatarBmp = it },
+                        agentAvatarKiri = agentAvatar,
                         onMic = {
                             val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -803,12 +921,26 @@ private fun Home(autoRun: String? = null, modeState: androidx.compose.runtime.Mu
                 )
             }
 
+            sheet?.let { kind ->
+                when (kind) {
+                    "skill" -> SkillPane(skillAktif.toList(), onToggle = { n ->
+                        if (n in skillAktif) skillAktif.remove(n) else skillAktif.add(n); sheet = null
+                    }) { sheet = null }
+                    "tools" -> ToolsPane(toolsAktif.toList(), onToggle = { n ->
+                        if (n in toolsAktif) toolsAktif.remove(n) else toolsAktif.add(n); sheet = null
+                    }) { sheet = null }
+                }
+            }
+
             SidePanel(
                 open = drawer,
                 current = dest,
                 query = query,
                 onQuery = { query = it },
-                onPick = { d -> dest = d; screen = 0; drawer = false },
+                onPick = { d ->
+                    if (d == Dest.RIWAYAT) { riwayatOpen = true; drawer = false }
+                    else { dest = d; screen = 0; drawer = false; if (d == Dest.CHAT) riwayatOpen = false }
+                },
                 onCreateSpace = { drawer = false; spaceDialog = true },
                 onClose = { drawer = false }
             )
@@ -840,7 +972,9 @@ private fun Home(autoRun: String? = null, modeState: androidx.compose.runtime.Mu
 @Composable
 private fun Header(model: String, human: Boolean, busy: Boolean, onMenu: () -> Unit, onModel: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 10.dp, bottom = 8.dp),
+        Modifier.fillMaxWidth()
+            .background(Brush.verticalGradient(listOf(T.surfLow.copy(alpha = 0.55f), Color.Transparent)))
+            .padding(start = 8.dp, end = 8.dp, top = 10.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         IconTap(R.drawable.ic_ms_menu, "buka panel", T.text, 22.dp, onMenu)
@@ -876,7 +1010,7 @@ private fun Header(model: String, human: Boolean, busy: Boolean, onMenu: () -> U
             ) {
                 Text(
                     model.ifBlank { "pilih model" }, fontSize = T.meta, color = T.text, maxLines = 1,
-                    modifier = Modifier.width(84.dp), overflow = TextOverflow.Ellipsis
+                    modifier = Modifier.width(64.dp), overflow = TextOverflow.Ellipsis
                 )
                 Spacer(Modifier.width(6.dp))
                 Image(
@@ -888,55 +1022,205 @@ private fun Header(model: String, human: Boolean, busy: Boolean, onMenu: () -> U
     }
 }
 
+
+// ---------------------------------------------------------------- SKILL & TOOLS (Muse: skill/tools agen)
 @Composable
-private fun Composer(
-    input: String,
-    onInput: (String) -> Unit,
-    busy: Boolean,
-    onSend: () -> Unit,
-    onStop: () -> Unit,
-    onMic: () -> Unit
-) {
-    Row(
-        Modifier.fillMaxWidth().padding(start = T.edge, end = T.edge, top = 4.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Row(
-            Modifier.weight(1f).clip(RoundedCornerShape(28.dp))
-                .background(Brush.verticalGradient(listOf(T.hairline, T.hairlineSoft)))
-                .border(1.dp, T.hairline, RoundedCornerShape(28.dp))
-                .padding(start = 4.dp, end = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconTap(R.drawable.ic_ms_add, "tambah lampiran", T.text3, 18.dp) { }
-            TextField(
-                value = input, onValueChange = onInput,
-                placeholder = { Text("Kirim pesan ke Muse", fontSize = T.body, color = T.text3) },
-                textStyle = androidx.compose.ui.text.TextStyle(fontSize = T.body, color = T.text),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { onSend() }),
-                shape = RoundedCornerShape(28.dp),
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
-                    focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
-                    cursorColor = T.acc3, focusedTextColor = T.text, unfocusedTextColor = T.text
-                ),
-                modifier = Modifier.weight(1f)
-            )
-            IconTap(R.drawable.ic_ms_mic, "dikte suara", T.text3, 18.dp, onMic)
-            Pressable(onClick = { if (busy) onStop() else onSend() }, radius = 24.dp, minSize = 46.dp) {
-                Box(
-                    Modifier.size(40.dp).clip(CircleShape).background(T.accent),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (busy) Box(
-                        Modifier.size(11.dp).clip(RoundedCornerShape(3.dp)).background(T.onAcc)
-                    ) else Image(
-                        painterResource(R.drawable.ic_ms_arrow_upward), "kirim",
-                        colorFilter = ColorFilter.tint(T.onAcc), modifier = Modifier.size(19.dp)
-                    )
+fun SkillPane(aktif: List<String>, onToggle: (String) -> Unit, onClose: (() -> Unit)? = null) {
+    val semua = listOf(
+        "Browser" to "buka halaman, klik, isi formulir",
+        "Riset" to "baca halaman lalu rangkum",
+        "Formulir" to "isi & kirim formulir web",
+        "Banding Harga" to "cek harga di beberapa toko",
+        "Media" to "ambil tangkapan layar & pratinjau"
+    )
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (onClose != null) IconTap(R.drawable.ic_ms_close, "tutup", T.text, 18.dp) { onClose() }
+            Spacer(Modifier.width(6.dp))
+            Text("Skill agen", fontSize = T.title, fontWeight = FontWeight.Bold, color = T.text)
+        }
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = T.edge, end = T.edge, top = 4.dp, bottom = 112.dp),
+            verticalArrangement = Arrangement.spacedBy(T.gap)) {
+            items(semua) { (nama, desk) ->
+                val on = nama in aktif
+                GlassPanel(Modifier.fillMaxWidth()) {
+                    Row(Modifier.padding(start = T.cardPad, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Image(painterResource(R.drawable.ic_ms_auto_awesome), null,
+                            colorFilter = ColorFilter.tint(if (on) T.ok else T.text3), modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(11.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(nama, fontSize = T.body, fontWeight = FontWeight.SemiBold, color = T.text)
+                            Text(desk, fontSize = T.meta, color = T.text2)
+                        }
+                        PillBtn(if (on) "aktif" else "mati", on) { onToggle(nama) }
+                    }
                 }
             }
+        }
+    }
+}
+
+@Composable
+fun ToolsPane(aktif: List<String>, onToggle: (String) -> Unit, onClose: (() -> Unit)? = null) {
+    val semua = listOf("open_url", "read_page", "click_text", "click_xy", "type_text", "press_key")
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (onClose != null) IconTap(R.drawable.ic_ms_close, "tutup", T.text, 18.dp) { onClose() }
+            Spacer(Modifier.width(6.dp))
+            Text("Tools agen", fontSize = T.title, fontWeight = FontWeight.Bold, color = T.text)
+        }
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = T.edge, end = T.edge, top = 4.dp, bottom = 112.dp),
+            verticalArrangement = Arrangement.spacedBy(T.gap)) {
+            items(semua) { nama ->
+                val on = nama in aktif
+                GlassPanel(Modifier.fillMaxWidth()) {
+                    Row(Modifier.padding(start = T.cardPad, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Image(painterResource(R.drawable.ic_ms_terminal), null,
+                            colorFilter = ColorFilter.tint(if (on) T.ok else T.text3), modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(11.dp))
+                        Text(nama, fontSize = T.body, fontWeight = FontWeight.SemiBold, color = T.text, modifier = Modifier.weight(1f))
+                        PillBtn(if (on) "aktif" else "mati", on) { onToggle(nama) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Composer(
+    input: String, onInput: (String) -> Unit, busy: Boolean,
+    lampiran: List<Uri>, onLampiran: (Uri) -> Unit, onHapusLampiran: (Uri) -> Unit,
+    onSend: () -> Unit, onStop: () -> Unit,
+    onAvatar: (Bitmap) -> Unit, agentAvatarKiri: Int,
+    onMic: () -> Unit
+) {
+    val ctx = LocalContext.current
+    var sheetLampiran by remember { mutableStateOf(false) }
+    val pemilih = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) onLampiran(uri)
+    }
+    val kamera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bmp ->
+        if (bmp != null) {
+            runCatching {
+                val u = Uri.fromFile(File(ctx.cacheDir, "kamera_${System.currentTimeMillis()}.jpg"))
+                FileOutputStream(File(u.path!!)).use { bmp.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+                onLampiran(u)
+            }
+        }
+    }
+    val avatarPemilih = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) runCatching {
+            ctx.contentResolver.openInputStream(uri)?.use { ins ->
+                val bmp = BitmapFactory.decodeStream(ins)
+                if (bmp != null) {
+                    val out = File(ctx.filesDir, "user_avatar.png")
+                    FileOutputStream(out).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                    onAvatar(BitmapFactory.decodeFile(out.absolutePath))
+                }
+            }
+        }
+    }
+    Column(Modifier.fillMaxWidth()) {
+        if (lampiran.isNotEmpty()) Row(
+            Modifier.fillMaxWidth().padding(horizontal = T.edge, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            lampiran.forEach { u ->
+                Row(Modifier.clip(RoundedCornerShape(14.dp)).background(Pal.chipFill.value)
+                    .border(1.dp, T.hairlineSoft, RoundedCornerShape(14.dp)).padding(4.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(u.lastPathSegment?.take(18) ?: "file", fontSize = T.meta, color = T.text2,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp))
+                    IconTap(R.drawable.ic_ms_close, "hapus lampiran", T.err, 13.dp) { onHapusLampiran(u) }
+                }
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(start = T.edge, end = T.edge, top = 4.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                Modifier.weight(1f).clip(RoundedCornerShape(28.dp))
+                    .background(Brush.verticalGradient(listOf(T.hairline, T.hairlineSoft)))
+                    .border(1.dp, T.hairline, RoundedCornerShape(28.dp))
+                    .padding(start = 4.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // tombol (+) : lampiran sungguhan (foto/kamera/video/file)
+                Box {
+                    IconTap(R.drawable.ic_ms_add, "lampiran", T.text3, 18.dp) { sheetLampiran = true }
+                    if (sheetLampiran) LampiranSheet(
+                        onFoto = { sheetLampiran = false; pemilih.launch("image/*") },
+                        onKamera = { sheetLampiran = false; kamera.launch(null) },
+                        onVideo = { sheetLampiran = false; pemilih.launch("video/*") },
+                        onFile = { sheetLampiran = false; pemilih.launch("*/*") },
+                        onAvatarSaya = { sheetLampiran = false; avatarPemilih.launch("image/*") },
+                        onDismiss = { sheetLampiran = false }
+                    )
+                }
+                TextField(
+                    value = input, onValueChange = onInput,
+                    placeholder = { Text("Kirim pesan ke Muse", fontSize = T.body, color = T.text3) },
+                    textStyle = androidx.compose.ui.text.TextStyle(fontSize = T.body, color = T.text),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(onSend = { onSend() }),
+                    shape = RoundedCornerShape(28.dp),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
+                        focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+                        cursorColor = T.acc3, focusedTextColor = T.text, unfocusedTextColor = T.text
+                    ),
+                    modifier = Modifier.weight(1f)
+                )
+                IconTap(R.drawable.ic_ms_mic, "dikte suara", T.text3, 18.dp, onMic)
+                Pressable(onClick = { if (busy) onStop() else onSend() }, radius = 24.dp, minSize = 46.dp) {
+                    Box(Modifier.size(40.dp).clip(CircleShape).background(T.accent), contentAlignment = Alignment.Center) {
+                        if (busy) Box(Modifier.size(11.dp).clip(RoundedCornerShape(3.dp)).background(T.onAcc))
+                        else Image(painterResource(R.drawable.ic_ms_arrow_upward), "kirim",
+                            colorFilter = ColorFilter.tint(T.onAcc), modifier = Modifier.size(19.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun LampiranSheet(
+    onFoto: () -> Unit, onKamera: () -> Unit, onVideo: () -> Unit,
+    onFile: () -> Unit, onAvatarSaya: () -> Unit, onDismiss: () -> Unit
+) {
+    Box(Modifier.fillMaxSize().background(T.scrim).clickable(onClick = onDismiss), contentAlignment = Alignment.BottomCenter) {
+        Column(
+            Modifier.fillMaxWidth().padding(16.dp).clickable(onClick = {})
+                .clip(RoundedCornerShape(26.dp)).background(T.bannerBrush)
+                .border(1.dp, T.hairline, RoundedCornerShape(26.dp)).padding(14.dp)
+        ) {
+            Text("Lampiran", fontSize = T.title, fontWeight = FontWeight.SemiBold, color = T.text)
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                LampiranTile(R.drawable.ic_ms_photo_library, "Foto", onFoto)
+                LampiranTile(R.drawable.ic_ms_videocam, "Kamera", onKamera)
+                LampiranTile(R.drawable.ic_ms_videocam, "Video", onVideo)
+                LampiranTile(R.drawable.ic_ms_folder, "File", onFile)
+            }
+            RowAction(R.drawable.ic_ms_person, "Ganti avatar saya") { onAvatarSaya() }
+            RowAction(R.drawable.ic_ms_close, "Tutup") { onDismiss() }
+        }
+    }
+}
+
+@Composable
+private fun LampiranTile(icon: Int, label: String, onClick: () -> Unit) {
+    Pressable(onClick = onClick, radius = 18.dp, minSize = 64.dp) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Pal.chipFill.value)
+            .border(1.dp, T.hairlineSoft, RoundedCornerShape(18.dp)).padding(vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            Image(painterResource(icon), label, colorFilter = ColorFilter.tint(T.acc3), modifier = Modifier.size(22.dp))
+            Spacer(Modifier.height(6.dp))
+            Text(label, fontSize = T.meta, color = T.text)
         }
     }
 }
@@ -952,10 +1236,38 @@ private fun Appear(keys: Any? = Unit, content: @Composable () -> Unit) {
 }
 
 @Composable
+private fun AvatarSaya(bmp: Bitmap?) {
+    Box(
+        Modifier.size(30.dp).clip(CircleShape)
+            .background(if (bmp == null) Brush.linearGradient(listOf(Color(0xFF0A7BEA), Color(0xFF0A5BC7))) else Brush.linearGradient(listOf(Color(0xFF202020), Color(0xFF141414))))
+            .border(1.dp, T.hairline, CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        if (bmp != null) Image(bmp.asImageBitmap(), "avatar saya", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        else Image(painterResource(R.drawable.ic_ms_person), "avatar saya",
+            colorFilter = ColorFilter.tint(Color.White), modifier = Modifier.size(17.dp))
+    }
+}
+
+@Composable
+private fun AvatarAgent(kind: Int) {
+    Box(
+        Modifier.size(30.dp).clip(CircleShape)
+            .background(T.accentSoft).border(1.dp, T.hairline, CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        val icon = when (kind) { 2 -> R.drawable.ic_ms_smart_toy; 3 -> R.drawable.ic_ms_language; else -> R.drawable.ic_ms_auto_awesome }
+        Image(painterResource(icon), "avatar agen", colorFilter = ColorFilter.tint(T.acc3), modifier = Modifier.size(17.dp))
+    }
+}
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
 private fun ChatTab(
     chat: List<Msg>, acts: List<Act>, thumb: Bitmap?, human: Boolean, pending: String?,
     lastUrl: String, lastTitle: String, listState: androidx.compose.foundation.lazy.LazyListState,
-    busy: Boolean, chatTheme: Int, onOpenBrowser: () -> Unit, onTakeOver: () -> Unit,
+    busy: Boolean, chatTheme: Int, avatarBmp: Bitmap?, agentAvatar: Int,
+    onOpenBrowser: () -> Unit, onTakeOver: () -> Unit,
     onUse: (String) -> Unit, onApprove: () -> Unit, onReject: () -> Unit,
     onMsgMenu: (Int) -> Unit, onSources: () -> Unit
 ) {
@@ -1017,31 +1329,72 @@ private fun ChatTab(
         items(chat.size) { idx ->
             val m = chat[idx]
             val mine = m.role == "user"
+            val fmt = java.text.SimpleDateFormat("HH:mm", java.util.Locale("id", "ID"))
+            val jam = fmt.format(java.util.Date(m.at))
             Appear(keys = idx) {
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start,
-                    verticalAlignment = Alignment.Bottom
+                    verticalAlignment = Alignment.Top
                 ) {
-                    if (!mine) IconTap(R.drawable.ic_ms_more_horiz, "aksi pesan", T.text3, 15.dp) { onMsgMenu(idx) }
-                    if (mine) Box(
-                        Modifier
-                            .fillMaxWidth(0.8f)
-                            .clip(RoundedCornerShape(22.dp, 22.dp, 8.dp, 22.dp))
-                            .background(if (m.role == "error") Brush.linearGradient(listOf(T.err, T.warn)) else bubbleBrush(chatTheme))
-                            .padding(horizontal = 14.dp, vertical = 11.dp)
+                    if (!mine) {
+                        AvatarAgent(agentAvatar)
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Column(
+                        Modifier.fillMaxWidth(if (mine) 0.82f else 0.75f),
+                        horizontalAlignment = if (mine) Alignment.End else Alignment.Start
                     ) {
+                        Row(
+                            Modifier.combinedClickable(
+                                onClick = {},
+                                onLongClick = { onMsgMenu(idx) }
+                            )
+                            .clip(if (mine) RoundedCornerShape(22.dp, 22.dp, 8.dp, 22.dp) else RoundedCornerShape(22.dp))
+                            .background(
+                                if (m.role == "error") Brush.linearGradient(listOf(T.err, T.warn))
+                                else if (mine) bubbleBrush(chatTheme)
+                                else Brush.verticalGradient(listOf(Color(0xFF202020), Color(0xFF161616)))
+                            )
+                            .border(1.dp, if (mine) Color.Transparent else T.hairlineSoft,
+                                if (mine) RoundedCornerShape(22.dp, 22.dp, 8.dp, 22.dp) else RoundedCornerShape(22.dp))
+                            .padding(horizontal = 14.dp, vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f, fill = false)) {
+                                if (m.uri != null) {
+                                    Text("📎 " + (m.uri.substringAfterLast('/').take(40)),
+                                        fontSize = T.meta,
+                                        color = if (mine) Color.White.copy(alpha = 0.9f) else T.acc3)
+                                    Spacer(Modifier.height(4.dp))
+                                }
+                                Text(
+                                    m.text,
+                                    fontSize = T.body,
+                                    lineHeight = 20.sp,
+                                    color = when {
+                                        m.role == "error" -> Color(0xFF2A0A0A)
+                                        mine -> Color.White
+                                        else -> T.text
+                                    }
+                                )
+                            }
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                jam, fontSize = T.meta,
+                                color = if (mine) Color.White.copy(alpha = 0.75f) else T.text3
+                            )
+                        }
                         Text(
-                            m.text, fontSize = T.body, lineHeight = 20.sp,
-                            color = if (m.role == "error") Color(0xFF2A0A0A) else T.onAcc
-                        )
-                    } else GlassPanel(Modifier.fillMaxWidth(0.88f), radius = 22.dp) {
-                        Text(
-                            m.text, fontSize = T.body, lineHeight = 20.sp, color = T.text,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+                            if (mine) "Kamu · $jam" else "MusesAI · $jam",
+                            fontSize = T.meta, color = T.text3,
+                            modifier = Modifier.padding(top = 3.dp, start = if (mine) 0.dp else 4.dp)
                         )
                     }
-                    if (mine) IconTap(R.drawable.ic_ms_more_horiz, "aksi pesan", T.text3, 15.dp) { onMsgMenu(idx) }
+                    if (mine) {
+                        Spacer(Modifier.width(8.dp))
+                        AvatarSaya(avatarBmp)
+                    }
                 }
             }
         }

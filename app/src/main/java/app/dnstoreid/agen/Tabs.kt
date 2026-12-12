@@ -305,14 +305,71 @@ fun GaleriPane(
 }
 
 // ---------------------------------------------------------------- KONEKTOR
+// Katalog mengikuti Muse asli (ConnectorCatalogScreenKey): daftar aplikasi
+// berkategori + pencarian, tombol Hubungkan; yang sudah terhubung pindah ke
+// bagian atas. Data koneksi orang/ruang tetap lokal di HP.
+
+data class AppKonektor(val nama: String, val kategori: String, val ikon: Int, val desk: String)
+
+val KATALOG_KONEKTOR = listOf(
+    AppKonektor("Gmail", "Google", R.drawable.ic_ms_mail, "cari & baca email; kirim butuh izin"),
+    AppKonektor("Google Calendar", "Google", R.drawable.ic_ms_calendar_month, "jadwal & pengingat"),
+    AppKonektor("Google Drive", "Google", R.drawable.ic_ms_folder, "berkas & folder"),
+    AppKonektor("Google Docs", "Google", R.drawable.ic_ms_description, "tulis & sunting dokumen"),
+    AppKonektor("Google Sheets", "Google", R.drawable.ic_ms_table_chart, "tabel & laporan"),
+    AppKonektor("Google Slides", "Google", R.drawable.ic_ms_slideshow, "presentasi"),
+    AppKonektor("Google Contacts", "Google", R.drawable.ic_ms_contacts, "kontak"),
+    AppKonektor("Google Tasks", "Google", R.drawable.ic_ms_task_alt, "tugas & daftar"),
+    AppKonektor("Google Forms", "Google", R.drawable.ic_ms_edit_note, "formulir & survei"),
+    AppKonektor("Outlook Mail", "Microsoft", R.drawable.ic_ms_mail, "email Outlook"),
+    AppKonektor("Outlook Calendar", "Microsoft", R.drawable.ic_ms_calendar_month, "kalender Outlook"),
+    AppKonektor("Outlook Contacts", "Microsoft", R.drawable.ic_ms_contacts, "kontak Outlook"),
+    AppKonektor("Facebook", "Meta", R.drawable.ic_ms_groups, "profil & halaman"),
+    AppKonektor("Instagram", "Meta", R.drawable.ic_ms_photo_library, "foto & profil"),
+    AppKonektor("Instagram Messages", "Meta", R.drawable.ic_ms_chat, "pesan Instagram"),
+    AppKonektor("Messenger", "Meta", R.drawable.ic_ms_forum, "pesan Messenger"),
+    AppKonektor("Threads", "Meta", R.drawable.ic_ms_chat_bubble, "posting Threads"),
+    AppKonektor("Threads Messages", "Meta", R.drawable.ic_ms_chat, "pesan Threads"),
+    AppKonektor("WhatsApp", "Pesan", R.drawable.ic_ms_forum, "chat WhatsApp"),
+    AppKonektor("Telegram", "Pesan", R.drawable.ic_ms_send, "chat Telegram"),
+    AppKonektor("Slack", "Kerja", R.drawable.ic_ms_forum, "kanal & pesan kerja"),
+    AppKonektor("Notion", "Kerja", R.drawable.ic_ms_description, "catatan & halaman"),
+    AppKonektor("Zoom", "Kerja", R.drawable.ic_ms_video_call, "rapat video"),
+    AppKonektor("GitHub", "Developer", R.drawable.ic_ms_code, "repo, isu & PR"),
+    AppKonektor("Vercel", "Developer", R.drawable.ic_ms_cloud, "deploy situs"),
+    AppKonektor("Canva", "Desain", R.drawable.ic_ms_design_services, "desain grafis"),
+    AppKonektor("Figma", "Desain", R.drawable.ic_ms_draw, "desain UI"),
+    AppKonektor("Shopify", "Belanja", R.drawable.ic_ms_storefront, "toko online"),
+    AppKonektor("Stripe", "Belanja", R.drawable.ic_ms_payments, "pembayaran"),
+    AppKonektor("Spotify", "Hiburan", R.drawable.ic_ms_music_note, "musik & podcast"),
+    AppKonektor("YouTube", "Hiburan", R.drawable.ic_ms_play_circle, "video"),
+    AppKonektor("Peloton", "Kesehatan", R.drawable.ic_ms_fitness_center, "olahraga"),
+    AppKonektor("Withings", "Kesehatan", R.drawable.ic_ms_favorite, "kesehatan"),
+    AppKonektor("Philips Hue", "Rumah", R.drawable.ic_ms_lightbulb, "lampu pintar"),
+    AppKonektor("OpenTable", "Gaya hidup", R.drawable.ic_ms_restaurant, "reservasi restoran"),
+    AppKonektor("Ticketmaster", "Gaya hidup", R.drawable.ic_ms_confirmation_number, "tiket acara"),
+    AppKonektor("Expedia", "Gaya hidup", R.drawable.ic_ms_flight, "penerbangan & hotel"),
+    AppKonektor("Browser (bawaan)", "Bawaan", R.drawable.ic_ms_web, "buka & kendalikan web di HP")
+)
 
 @Composable
 fun KonektorTab(
     conns: List<Connection>, spaces: List<Space>, activityCount: Int,
-    onMenu: (Int) -> Unit, onAdd: () -> Unit, onActivity: () -> Unit, onSpaceMenu: (Int) -> Unit
+    onMenu: (Int) -> Unit, onAdd: () -> Unit, onActivity: () -> Unit, onSpaceMenu: (Int) -> Unit,
+    onConnectApp: (String, String, Int) -> Unit
 ) {
+    var cari by remember { mutableStateOf("") }
+    var tampilKatalog by remember { mutableStateOf(false) }
+    val q = cari.trim().lowercase()
+    val terhubung: Set<String> = remember(conns.size) { conns.filter { it.connected }.map { it.name }.toSet() }
+    val katalog = remember(q, terhubung) {
+        KATALOG_KONEKTOR.filter {
+            q.isBlank() || it.nama.lowercase().contains(q) || it.kategori.lowercase().contains(q)
+        }.sortedWith(compareByDescending<AppKonektor> { it.nama in terhubung }.thenBy { it.kategori }.thenBy { it.nama })
+    }
+    val grup = remember(katalog) { katalog.groupBy { it.kategori } }
     Column(Modifier.fillMaxSize()) {
-        PageHead("Konektor", "orang & ruang yang tersambung", R.drawable.ic_ms_hub)
+        PageHead("Konektor", "aplikasi yang bisa dihubungkan ke agen", R.drawable.ic_ms_hub)
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth(),
             contentPadding = PaddingValues(bottom = 112.dp),
@@ -328,9 +385,7 @@ fun KonektorTab(
                     PillBtn("Aktivitas ($activityCount)", false, R.drawable.ic_ms_history) { onActivity() }
                 }
             }
-            if (conns.isEmpty()) item {
-                EmptyNote("Belum ada koneksi. Di Muse koneksi dibuat lewat akun pr.social; di sini data koneksi disimpan lokal di HP, lengkap dengan izin per orang.")
-            }
+            if (conns.isNotEmpty()) item { SectionCap("TERHUBUNG & KONTAK") }
             items(conns.withIndex().toList()) { pair ->
                 val (i, c) = pair
                 GlassPanel(Modifier.fillMaxWidth().padding(horizontal = T.edge), radius = 20.dp) {
@@ -368,6 +423,50 @@ fun KonektorTab(
                         IconTap(R.drawable.ic_ms_more_vert, "menu koneksi", T.text3, 17.dp) { onMenu(i) }
                     }
                 }
+            }
+            item {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = T.edge, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(Modifier.weight(1f)) { InputBox(cari, "Cari aplikasi…", { cari = it }, Modifier.fillMaxWidth()) }
+                    Spacer(Modifier.width(8.dp))
+                    PillBtn(if (tampilKatalog) "Tutup" else "Semua aplikasi (${katalog.size})", !tampilKatalog) { tampilKatalog = !tampilKatalog }
+                }
+            }
+            if (tampilKatalog || q.isNotBlank()) {
+                if (katalog.isEmpty()) item { EmptyNote("Tidak ada aplikasi yang cocok dengan \"$cari\".") }
+                grup.forEach { (kat, apps) ->
+                    item { SectionCap(kat.uppercase()) }
+                    items(apps) { app ->
+                        val sudah = app.nama in terhubung
+                        GlassPanel(Modifier.fillMaxWidth().padding(horizontal = T.edge), radius = 20.dp) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(start = T.cardPad, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    Modifier.size(38.dp).clip(CircleShape).background(T.accentSoft),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Image(
+                                        painterResource(app.ikon), app.nama,
+                                        colorFilter = ColorFilter.tint(T.acc3), modifier = Modifier.size(19.dp)
+                                    )
+                                }
+                                Spacer(Modifier.width(11.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(app.nama, fontSize = T.body, color = T.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(app.desk, fontSize = T.meta, color = T.text3, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                PillBtn(if (sudah) "Terhubung" else "Hubungkan", !sudah) {
+                                    if (!sudah) onConnectApp(app.nama, app.desk, app.ikon)
+                                }
+                            }
+                        }
+                    }
+                }
+                item { EmptyNote("Katalog seperti Muse asli: aplikasi terhubung naik ke atas. Menyambungkan di sini menyimpan koneksi lokal di HP — OAuth penuh mengikuti akun provider kamu.") }
             }
             if (spaces.isNotEmpty()) item { SectionCap("RUANG") }
             items(spaces.withIndex().toList()) { pair ->
@@ -453,6 +552,45 @@ fun CariTab(
                                 colorFilter = ColorFilter.tint(T.text3), modifier = Modifier.size(17.dp)
                             )
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+// ---------------------------------------------------------------- RIWAYAT (Muse: HatchSidePanelContentKey > ConversationHistory)
+@Composable
+fun RiwayatPane(
+    sesi: List<Pair<Int, Long>>, judulAktif: () -> String,
+    onPick: (Int) -> String, onNew: () -> Unit, onDelete: (Int) -> Unit, onBack: () -> Unit
+) {
+    val fmt = java.text.SimpleDateFormat("dd MMM HH:mm", java.util.Locale("id", "ID"))
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconTap(R.drawable.ic_ms_arrow_back, "kembali", T.text, 20.dp, onBack)
+            Spacer(Modifier.width(6.dp))
+            Text("Riwayat obrolan", fontSize = T.title, fontWeight = FontWeight.Bold, color = T.text)
+            Spacer(Modifier.weight(1f))
+            PillBtn("Obrolan baru", true, R.drawable.ic_ms_add) { onNew() }
+        }
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = T.edge, end = T.edge, top = 4.dp, bottom = 112.dp),
+            verticalArrangement = Arrangement.spacedBy(T.gap)) {
+            items(sesi) { (id, at) ->
+                GlassPanel(Modifier.fillMaxWidth()) {
+                    Row(Modifier.padding(start = T.cardPad, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Pressable(onClick = { onPick(id) }, radius = 18.dp, minSize = 48.dp, modifier = Modifier.weight(1f)) {
+                            Row(Modifier.fillMaxWidth().padding(T.cardPad), verticalAlignment = Alignment.CenterVertically) {
+                                Image(painterResource(R.drawable.ic_ms_history), null,
+                                    colorFilter = ColorFilter.tint(T.acc3), modifier = Modifier.size(17.dp))
+                                Spacer(Modifier.width(11.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(if (id == sesi.firstOrNull()?.first) judulAktif().ifBlank { "Obrolan" } else "Obrolan ${id + 1}",
+                                        fontSize = T.label, fontWeight = FontWeight.SemiBold, color = T.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(fmt.format(java.util.Date(at)), fontSize = T.meta, color = T.text3)
+                                }
+                            }
+                        }
+                        IconTap(R.drawable.ic_ms_close, "hapus sesi", T.text3, 15.dp) { onDelete(id) }
                     }
                 }
             }

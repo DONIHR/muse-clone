@@ -79,15 +79,15 @@ import kotlin.math.sin
  * membaca ulang. Default = gelap (diatur lewat [applyMode]).
  */
 object Pal {
-    var bgDeep = mutableStateOf(Color(0xFF0A0F1E))
-    var bgMid = mutableStateOf(Color(0xFF101A33))
-    var bgTop = mutableStateOf(Color(0xFF16203A))
-    var surfLow = mutableStateOf(Color(0xFF16203A))
-    var surfMid = mutableStateOf(Color(0xFF1E293B))
-    var surfHigh = mutableStateOf(Color(0xFF26324A))
+    var bgDeep = mutableStateOf(Color(0xFF050505))
+    var bgMid = mutableStateOf(Color(0xFF0B0B0B))
+    var bgTop = mutableStateOf(Color(0xFF141414))
+    var surfLow = mutableStateOf(Color(0xFF141414))
+    var surfMid = mutableStateOf(Color(0xFF202020))
+    var surfHigh = mutableStateOf(Color(0xFF2A2A2A))
     var hairline = mutableStateOf(Color(0x1FFFFFFF))
     var hairlineSoft = mutableStateOf(Color(0x14FFFFFF))
-    var scrim = mutableStateOf(Color(0xB3070B16))
+    var scrim = mutableStateOf(Color(0xB3050505))
     var text = mutableStateOf(Color(0xFFF5F7FC))
     var text2 = mutableStateOf(Color(0xFFBCC3D6))
     var text3 = mutableStateOf(Color(0xFF8F97AD))
@@ -95,9 +95,9 @@ object Pal {
     var shimmerBase = mutableStateOf(Color(0x1FFFFFFF))
     var shimmerHi = mutableStateOf(Color(0x40FFFFFF))
     var topEdgeHi = mutableStateOf(Color(0x1AFFFFFF))
-    var bannerBg1 = mutableStateOf(Color(0xF226324A))
-    var bannerBg2 = mutableStateOf(Color(0xF216203A))
-    var fadeEnd = mutableStateOf(Color(0xCC0A0F1E))
+    var bannerBg1 = mutableStateOf(Color(0xF62A2A2A))
+    var bannerBg2 = mutableStateOf(Color(0xF6141414))
+    var fadeEnd = mutableStateOf(Color(0xCC050505))
     var chipFill = mutableStateOf(Color(0x14FFFFFF))
 }
 
@@ -105,24 +105,24 @@ object Pal {
 fun applyMode(mode: Int, systemDark: Boolean) {
     val dark = if (mode == 0) systemDark else mode != 1
     if (dark) {
-        Pal.bgDeep.value = Color(0xFF0A0F1E); Pal.bgMid.value = Color(0xFF101A33)
-        Pal.bgTop.value = Color(0xFF16203A); Pal.surfLow.value = Color(0xFF16203A)
-        Pal.surfMid.value = Color(0xFF1E293B); Pal.surfHigh.value = Color(0xFF26324A)
+        Pal.bgDeep.value = Color(0xFF050505); Pal.bgMid.value = Color(0xFF0B0B0B)
+        Pal.bgTop.value = Color(0xFF141414); Pal.surfLow.value = Color(0xFF141414)
+        Pal.surfMid.value = Color(0xFF202020); Pal.surfHigh.value = Color(0xFF2A2A2A)
         Pal.hairline.value = Color(0x1FFFFFFF); Pal.hairlineSoft.value = Color(0x14FFFFFF)
-        Pal.scrim.value = Color(0xB3070B16)
+        Pal.scrim.value = Color(0xB3050505)
         Pal.text.value = Color(0xFFF5F7FC); Pal.text2.value = Color(0xFFBCC3D6); Pal.text3.value = Color(0xFF8F97AD)
         Pal.onAcc.value = Color(0xFF0A0A16)
         Pal.shimmerBase.value = Color(0x1FFFFFFF); Pal.shimmerHi.value = Color(0x40FFFFFF)
         Pal.topEdgeHi.value = Color(0x1AFFFFFF)
-        Pal.bannerBg1.value = Color(0xF226324A); Pal.bannerBg2.value = Color(0xF216203A)
-        Pal.fadeEnd.value = Color(0xCC0A0F1E); Pal.chipFill.value = Color(0x14FFFFFF)
+        Pal.bannerBg1.value = Color(0xF62A2A2A); Pal.bannerBg2.value = Color(0xF6141414)
+        Pal.fadeEnd.value = Color(0xCC050505); Pal.chipFill.value = Color(0x14FFFFFF)
     } else {
         Pal.bgDeep.value = Color(0xFFF4F6FB); Pal.bgMid.value = Color(0xFFE9EEF8)
         Pal.bgTop.value = Color(0xFFFFFFFF); Pal.surfLow.value = Color(0xFFFFFFFF)
         Pal.surfMid.value = Color(0xFFF0F3FA); Pal.surfHigh.value = Color(0xFFE2E9F5)
         Pal.hairline.value = Color(0xFFC3CEDF); Pal.hairlineSoft.value = Color(0xFFD5DEEC)
         Pal.scrim.value = Color(0xB3FFFFFF)
-        Pal.text.value = Color(0xFF16203A); Pal.text2.value = Color(0xFF42506B); Pal.text3.value = Color(0xFF6B7A94)
+        Pal.text.value = Color(0xFF141414); Pal.text2.value = Color(0xFF42506B); Pal.text3.value = Color(0xFF6B7A94)
         Pal.onAcc.value = Color(0xFFFFFFFF)
         Pal.shimmerBase.value = Color(0xFFDCE4F2); Pal.shimmerHi.value = Color(0xA6FFFFFF)
         Pal.topEdgeHi.value = Color(0x66FFFFFF)
@@ -190,15 +190,15 @@ object T {
 }
 
 /**
- * Latar "langit malam" (mode gelap): gradasi atas→bawah + blob nebula + bulan
- * sabit bercorona + bintang kecil (loop 90 titik tetap, sebagian berkelip).
- * Terang fallback: gradasi biru muda + blob tipis dalam Pal.
+ * Latar mode gelap mengikuti Muse asli: hitam pekat (#050505) dengan tekstur
+ * halus (garis diagonal 4-6% + titik noise tetap), gradasi sangat tipis, dan
+ * dekorasi malam redup (bulan sabit kecil, bintang sangat kecil, 3 orb jauh)
+ * supaya tidak mengganggu isi. Mode terang fallback: gradasi biru muda tipis.
  */
 @Composable
 fun MeshGradient() {
     val t = rememberInfiniteTransition(label = "mesh")
     val a by t.animateFloat(0f, 1f, infiniteRepeatable(tween(34000), RepeatMode.Restart), label = "a")
-    val b by t.animateFloat(0f, 1f, infiniteRepeatable(tween(21000), RepeatMode.Reverse), label = "b")
     val tw by t.animateFloat(0f, 1f, infiniteRepeatable(tween(2400), RepeatMode.Reverse), label = "tw")
     Canvas(Modifier.fillMaxSize()) {
         val w = size.width
@@ -210,72 +210,76 @@ fun MeshGradient() {
         val s1 = sin(a * 6.2832f)
         val c1 = cos(a * 6.2832f)
         blob(w * (0.25f + 0.08f * s1), h * (0.12f + 0.03f * c1), w * 1.05f, Color(0x4D8B5CF6))
-        blob(w * (0.85f - 0.07f * c1), h * (0.30f + 0.04f * b), w * 0.8f, Color(0x3D60A5FA))
-        blob(w * (0.35f + 0.05f * c1), h * (0.88f - 0.03f * b), w * 0.95f, Color(0x3D937FDE))
-        blob(w * (0.72f + 0.04f * b), h * 0.60f, w * 0.5f, Color(0x26F0ABFC))
+        blob(w * (0.85f - 0.07f * c1), h * (0.30f + 0.04f * a), w * 0.8f, Color(0x3D60A5FA))
+        blob(w * (0.35f + 0.05f * c1), h * (0.88f - 0.03f * a), w * 0.95f, Color(0x3D937FDE))
+        blob(w * (0.72f + 0.04f * a), h * 0.60f, w * 0.5f, Color(0x26F0ABFC))
 
         val dark = Pal.bgDeep.value.red + Pal.bgDeep.value.green + Pal.bgDeep.value.blue < 0.6f
 
-        // bola-bola melayang (orb): lingkaran gradasi radial, sebagian berkilau.
-        // posisi tetap + hanyutan sin/cos dari a/b
-        val orbs = listOf(
-            floatArrayOf(0.14f, 0.18f, 0.055f), floatArrayOf(0.88f, 0.10f, 0.04f),
-            floatArrayOf(0.78f, 0.42f, 0.07f), floatArrayOf(0.10f, 0.55f, 0.045f),
-            floatArrayOf(0.92f, 0.74f, 0.06f), floatArrayOf(0.30f, 0.82f, 0.035f),
-            floatArrayOf(0.62f, 0.20f, 0.03f), floatArrayOf(0.52f, 0.66f, 0.028f)
-        )
-        val orbCols = if (dark) listOf(
-            Color(0xFFC4B5FD), Color(0xFF93C5FD), Color(0xFFF0ABFC), Color(0xFF67E8F9)
-        ) else listOf(
-            Color(0xFFA78BFA), Color(0xFF60A5FA), Color(0xFFF0ABFC), Color(0xFF22D3EE)
-        )
-        orbs.forEachIndexed { i, o ->
-            val cx = w * (o[0] + 0.015f * sin(a * 6.2832f + i * 1.7f))
-            val cy = h * (o[1] + 0.012f * cos(b * 6.2832f + i * 2.3f))
-            val r = w * o[2]
-            val col = orbCols[i % orbCols.size]
-            drawCircle(
-                Brush.radialGradient(
-                    listOf(col.copy(alpha = if (dark) 0.5f else 0.32f), col.copy(alpha = 0.14f), Color.Transparent),
-                    center = Offset(cx - r * 0.3f, cy - r * 0.3f), radius = r * 1.6f
-                ), r * 1.6f, Offset(cx, cy)
-            )
-            drawCircle(col.copy(alpha = if (dark) 0.75f else 0.45f), r * 0.55f, Offset(cx, cy))
-        }
-
         if (dark) {
-            // bintang kecil: 90 titik semi-pseudo-acak tetap, 1/3 berkelip (tw)
-            val star = Color(0xFFFFFFFF)
-            for (i in 0 until 90) {
+            // teksur halus: garis diagonal sangat tipis + noise titik tetap
+            val gap = 26f
+            var x = -h
+            while (x < w) {
+                drawLine(Color(0x06FFFFFF), Offset(x, h), Offset(x + h, 0f), 1f)
+                if (x > 0) drawLine(Color(0x04FFFFFF), Offset(x - h, h), Offset(x, 0f), 1f)
+                x += gap
+            }
+            for (i in 0 until 140) {
                 val fx = ((i * 73 + 41) % 97) / 97f
                 val fy = ((i * 149 + 17) % 89) / 89f * 0.92f
-                val r = 1.1f + ((i * 31) % 3) * 0.7f
+                drawCircle(Color(0x14FFFFFF), 1f, Offset(w * fx, h * fy))
+            }
+
+            // orb jauh sangat redup (3 saja, di pinggir, tidak menutupi teks)
+            val orbs = listOf(
+                floatArrayOf(0.06f, 0.30f, 0.05f), floatArrayOf(0.96f, 0.55f, 0.055f),
+                floatArrayOf(0.50f, 0.94f, 0.045f)
+            )
+            val orbCols = listOf(Color(0xFFC4B5FD), Color(0xFF93C5FD), Color(0xFFF0ABFC))
+            orbs.forEachIndexed { i, o ->
+                val cx = w * o[0]; val cy = h * o[1]; val r = w * o[2]
+                val col = orbCols[i % orbCols.size]
+                drawCircle(
+                    Brush.radialGradient(
+                        listOf(col.copy(alpha = 0.10f), col.copy(alpha = 0.03f), Color.Transparent),
+                        center = Offset(cx - r * 0.3f, cy - r * 0.3f), radius = r * 1.6f
+                    ), r * 1.6f, Offset(cx, cy)
+                )
+            }
+
+            // bintang sangat kecil, redup, persebaran merata
+            val star = Color(0xFFFFFFFF)
+            for (i in 0 until 70) {
+                val fx = ((i * 97 + 23) % 131) / 131f
+                val fy = ((i * 61 + 11) % 113) / 113f * 0.92f
+                val r = 0.8f + ((i * 31) % 3) * 0.5f
                 val alpha = when (i % 3) {
-                    0 -> 0.85f
-                    1 -> 0.35f + 0.45f * tw
-                    else -> 0.55f
+                    0 -> 0.55f
+                    1 -> 0.25f + 0.30f * tw
+                    else -> 0.40f
                 }
                 drawCircle(star.copy(alpha = alpha), r, Offset(w * fx, h * fy))
-                if (i % 9 == 0) { // bintang besar: salib kecil
-                    val cx = w * fx; val cy = h * fy; val s = r * 3.2f
-                    drawLine(star.copy(alpha = alpha * 0.7f), Offset(cx - s, cy), Offset(cx + s, cy), 1.2f)
-                    drawLine(star.copy(alpha = alpha * 0.7f), Offset(cx, cy - s), Offset(cx, cy + s), 1.2f)
+                if (i % 13 == 0) {
+                    val cx = w * fx; val cy = h * fy; val sz = r * 2.6f
+                    drawLine(star.copy(alpha = alpha * 0.5f), Offset(cx - sz, cy), Offset(cx + sz, cy), 1f)
+                    drawLine(star.copy(alpha = alpha * 0.5f), Offset(cx, cy - sz), Offset(cx, cy + sz), 1f)
                 }
             }
-            // bulan sabit + corona di kanan atas
-            val mc = Offset(w * 0.80f, h * 0.11f)
-            val mr = w * 0.085f
+
+            // bulan sabit kecil redup di pojok kanan atas (tidak menutupi header)
+            val mc = Offset(w * 0.94f, h * 0.045f)
+            val mr = w * 0.028f
             drawCircle(
-                Brush.radialGradient(listOf(Color(0x33FDE68A), Color.Transparent), mc, mr * 3.2f),
-                mr * 3.2f, mc
+                Brush.radialGradient(listOf(Color(0x26FDE68A), Color.Transparent), mc, mr * 2.6f),
+                mr * 2.6f, mc
             )
-            drawCircle(Color(0xFFFDE68A), mr, mc)
+            drawCircle(Color(0xCCFDE68A), mr, mc)
             drawContext.canvas.save()
             drawContext.canvas.clipRect(mc.x - mr * 1.05f, mc.y - mr * 1.05f, mc.x + mr * 1.05f, mc.y + mr * 1.05f)
-            drawCircle(T.bgMid, mr * 0.92f, Offset(mc.x + mr * 0.55f, mc.y - mr * 0.18f))
+            drawCircle(Color(0xFF141414), mr * 0.92f, Offset(mc.x + mr * 0.55f, mc.y - mr * 0.18f))
             drawContext.canvas.restore()
         }
-
         drawRect(
             Brush.linearGradient(
                 listOf(Color.Transparent, Color(0x12FFFFFF), Color.Transparent),

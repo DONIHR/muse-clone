@@ -57,13 +57,16 @@ enum class Dest(val label: String, val icon: Int) {
     KABAR("Kabar", R.drawable.ic_ms_newspaper),
     IDE("Ide", R.drawable.ic_ms_lightbulb),
     SASARAN("Sasaran", R.drawable.ic_ms_track_changes),
+    RIWAYAT("Riwayat", R.drawable.ic_ms_history),
+    SKILL("Skill", R.drawable.ic_ms_auto_awesome),
+    TOOLS("Tools", R.drawable.ic_ms_terminal),
     GALERI("Galeri", R.drawable.ic_ms_photo_library),
     KONEKTOR("Konektor", R.drawable.ic_ms_hub),
     CARI("Cari", R.drawable.ic_ms_search)
 }
 
 val TAB_SECTION = listOf(Dest.CHAT, Dest.KABAR, Dest.IDE, Dest.SASARAN, Dest.GALERI)
-val OTHER_SECTION = listOf(Dest.KONEKTOR)
+val OTHER_SECTION = listOf(Dest.KONEKTOR, Dest.RIWAYAT, Dest.SKILL, Dest.TOOLS)
 
 @Composable
 private fun SectionLabel(text: String) {
@@ -124,7 +127,7 @@ fun SidePanel(
                 .fillMaxHeight()
                 .widthIn(max = 300.dp)
                 .fillMaxWidth(0.84f)
-                .background(Brush.verticalGradient(listOf(Pal.surfHigh.value.copy(alpha = 0.92f), Pal.bgMid.value.copy(alpha = 0.96f))))
+                .background(Brush.verticalGradient(listOf(Pal.surfHigh.value.copy(alpha = 0.82f), Pal.bgMid.value.copy(alpha = 0.90f))))
                 .border(1.dp, T.hairline, RoundedCornerShape(0.dp))
                 .padding(top = 10.dp)
         ) {

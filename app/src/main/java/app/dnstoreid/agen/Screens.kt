@@ -996,7 +996,7 @@ fun AppearanceSection(
 }
 
 fun bubbleBrush(theme: Int): Brush = when (theme) {
-    1 -> Brush.linearGradient(listOf(Color(0xFF60A5FA), Color(0xFF2563EB)))
-    2 -> Brush.linearGradient(listOf(Color(0xFF34D399), Color(0xFF10B981)))
-    else -> T.accent
+    1 -> Brush.horizontalGradient(listOf(Color(0xFF0A7BEA), Color(0xFF0A5BC7)))
+    2 -> Brush.horizontalGradient(listOf(Color(0xFF34D399), Color(0xFF0E9F6E)))
+    else -> Brush.horizontalGradient(listOf(Color(0xFF0A7BEA), Color(0xFF0A5BC7)))
 }
