@@ -263,6 +263,9 @@ private fun Home(autoRun: String? = null, modeState: androidx.compose.runtime.Mu
     var msgIdx by remember { mutableStateOf<Int?>(null) }
     var sourcesOpen by remember { mutableStateOf(false) }
     var permScreen by remember { mutableStateOf(false) }
+    var setStep by remember { mutableStateOf<SetStep?>(null) }
+    var appLockOn by remember { mutableStateOf(prefs.getBoolean("appLock", false)) }
+    var confirmErase by remember { mutableStateOf(false) }
     var histOpen by remember { mutableStateOf(false) }
     var taskOpen by remember { mutableStateOf(false) }
     var connAdd by remember { mutableStateOf(false) }
@@ -594,6 +597,21 @@ private fun Home(autoRun: String? = null, modeState: androidx.compose.runtime.Mu
         }
     }
 
+    if (appLockOn) {
+        var unlocked by remember { mutableStateOf(false) }
+        if (!unlocked) {
+            Box(Modifier.fillMaxSize().background(T.bgDeep), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Image(painterResource(R.drawable.ic_ms_fingerprint), null, colorFilter = ColorFilter.tint(T.text2), modifier = Modifier.size(40.dp))
+                    Spacer(Modifier.height(10.dp))
+                    Text("MusesAI terkunci", fontSize = T.title, fontWeight = FontWeight.Bold, color = T.text)
+                    Text("ketuk untuk membuka (kunci biometrik sistem menyusul)", fontSize = T.meta, color = T.text2, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
+                    PillBtn("Buka kunci", true, R.drawable.ic_ms_lock) { unlocked = true }
+                }
+            }
+            return
+        }
+    }
     Box(Modifier.fillMaxSize()) {
         AndroidView(
             factory = { c -> WebView(c).apply { setBackgroundColor(0xFF05040C.toInt()); agent.attach(this) } },
@@ -701,13 +719,37 @@ private fun Home(autoRun: String? = null, modeState: androidx.compose.runtime.Mu
                         )
                         screen == 1 -> SettingsScreen(
                             base, key, model, models, banner ?: "", agent.approvalRequired,
-                            appMode, chatTheme, permHistory.size,
+                            appMode, chatTheme, permHistory.size, conns.count { it.connected }, 0,
+                            appLockOn, setStep, confirmErase,
                             onBase = { base = it }, onKey = { key = it },
                             onModel = { model = it; save() }, onLoad = { loadModels() },
                             onApproval = { agent.approvalRequired = it; save() },
                             onMode = { appMode = it; persist() },
                             onTheme = { chatTheme = it; persist() },
-                            onPerms = { screen = 0; permScreen = true },
+                            onPerms = { permScreen = true },
+                    onStep = { s ->
+                        when (s) {
+                            SetStep.PERMISSIONS -> permScreen = true
+                            SetStep.CONNECTORS -> { screen = 0; dest = Dest.KONEKTOR }
+                            else -> {}
+                        }
+                    },
+                    onSetStep = { setStep = it },
+                            onLock = { b -> appLockOn = b; prefs.edit().putBoolean("appLock", b).apply(); banner = if (b) "kunci aplikasi aktif (berlaku setelah restart)" else "kunci aplikasi mati" },
+                            onNotice = { banner = it },
+                            onConfirmErase = { confirmErase = it },
+                            onErase = {
+                                prefs.edit().clear().apply(); ctx.getSharedPreferences("oauth_vault", 0).edit().clear().apply()
+                                runCatching { File(ctx.filesDir, "vault.enc").delete() }
+                                chat.clear(); acts.clear(); bullets.clear(); goals.clear(); lib.clear(); conns.clear(); spaces.clear()
+                                sessions.clear(); chatBySession.clear(); perms.clear(); permHistory.clear(); connActivity.clear()
+                                base = ""; key = ""; model = ""; confirmErase = false; setStep = null; screen = 0; dest = Dest.CHAT; banner = "data dihapus — mulai baru"
+                            },
+                            onLogout = {
+                                chatBySession.clear(); sessions.clear(); sessions.add(0); sessionId = 0; chat.clear(); acts.clear(); agent.reset(); persistSesi()
+                                setStep = null; screen = 0; dest = Dest.CHAT; banner = "keluar — sesi lokal dibersihkan"
+                            },
+                            onExport = { txt -> salin(ctx, txt); banner = "data diekspor (JSON disalin)" },
                             onClientId = { provId -> clientIdFor = provId },
                             onBack = { screen = 0; save() },
                             onReset = { agent.reset(); chat.clear(); acts.clear(); chatBySession[sessionId] = emptyList(); persistSesi(); banner = "percakapan baru" }
@@ -1684,58 +1726,83 @@ private fun BrowserScreen(url: String, human: Boolean, onToggle: () -> Unit, onB
 @Composable
 private fun SettingsScreen(
     base: String, key: String, model: String, models: List<String>, status: String, approval: Boolean,
-    appMode: Int, chatTheme: Int, permCount: Int,
+    appMode: Int, chatTheme: Int, permCount: Int, connCount: Int, vaultCount: Int,
+    appLockOn: Boolean, setStep: SetStep?, confirmErase: Boolean,
     onBase: (String) -> Unit, onKey: (String) -> Unit, onModel: (String) -> Unit,
     onLoad: () -> Unit, onApproval: (Boolean) -> Unit, onMode: (Int) -> Unit,
-    onTheme: (Int) -> Unit, onPerms: () -> Unit, onBack: () -> Unit, onReset: () -> Unit,
+    onTheme: (Int) -> Unit, onPerms: () -> Unit, onStep: (SetStep) -> Unit, onSetStep: (SetStep?) -> Unit,
+    onLock: (Boolean) -> Unit, onNotice: (String) -> Unit, onErase: () -> Unit, onConfirmErase: (Boolean) -> Unit,
+    onLogout: () -> Unit, onExport: (String) -> Unit,
+    onBack: () -> Unit, onReset: () -> Unit,
     onClientId: (String) -> Unit
 ) {
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(horizontal = T.edge).padding(bottom = 112.dp)
-    ) {
-        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconTap(R.drawable.ic_ms_close, "kembali", T.text, 18.dp) { onBack() }
-            Spacer(Modifier.width(8.dp))
-            Text("Setelan", fontSize = T.title, fontWeight = FontWeight.Bold, color = T.text)
+    when (setStep) {
+        SetStep.SUBSCRIPTION -> SubscriptionPane { onSetStep(null) }
+        SetStep.WALLET -> WalletPane(onBack = { onSetStep(null) }, onNotice = onNotice)
+        SetStep.SECURE -> SecurePane(onBack = { onSetStep(null) }, onNotice = onNotice)
+        SetStep.CHANNELS -> ChannelsPane(onBack = { onSetStep(null) }, onNotice = onNotice)
+        SetStep.DEVICES -> DevicesPane(onBack = { onSetStep(null) }, onNotice = onNotice)
+        SetStep.NOTIFICATIONS -> NotificationsPane(onBack = { onSetStep(null) }, onNotice = onNotice)
+        SetStep.APPLOCK -> AppLockPane(appLockOn, onLock, onNotice) { onSetStep(null) }
+        SetStep.DEFAULT_ASST -> DefaultAssistantPane(onBack = { onSetStep(null) }, onNotice = onNotice)
+        SetStep.DATA -> DataPane(onBack = { onSetStep(null) }, onErase = { onConfirmErase(true) }, onExport = onExport)
+        SetStep.LEGAL -> LegalPane(onBack = { onSetStep(null) }, onNotice = onNotice)
+        SetStep.LOGOUT -> LogoutPane(sessionsCountVault(LocalContext.current), onBack = { onSetStep(null) }, onLogout = onLogout)
+        SetStep.APPEARANCE -> appearancePane(appMode, chatTheme, onMode, onTheme) { onSetStep(null) }
+        SetStep.CONNECTORS, SetStep.PERMISSIONS -> { onStep(setStep); onSetStep(null) }
+        null, SetStep.HUB -> SetelanHub(
+            providerStatus = status.ifBlank { if (models.isEmpty()) "Provider belum dimuat" else "${models.size} model · $model" },
+            permCount = permCount, connCount = connCount, vaultCount = vaultCount,
+            onStep = { s ->
+                when (s) {
+                    SetStep.PERMISSIONS -> onPerms()
+                    SetStep.CONNECTORS -> onStep(s)
+                    else -> onSetStep(s)
+                }
+            },
+            onBack = onBack,
+            extra = { ProviderSection(base, key, model, models, status, approval, onBase, onKey, onModel, onLoad, onApproval, onClientId); Spacer(Modifier.height(12.dp)) }
+        )
+    }
+    if (confirmErase) {
+        GlassModal("Hapus semua data?", onDismiss = { onConfirmErase(false) }) {
+            Text("Obrolan, sasaran, artefak, koneksi, kunci, sesi, dan vault kredensial di HP ini dihapus. Tindakan ini tidak bisa dibatalkan.", fontSize = T.meta, color = T.text2, modifier = Modifier.padding(bottom = 12.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                PillBtn("Batal", false) { onConfirmErase(false) }
+                Spacer(Modifier.width(8.dp))
+                PillBtn("Hapus", true, R.drawable.ic_ms_delete) { onErase() }
+            }
         }
+    }
+}
 
+@Composable
+private fun ProviderSection(
+    base: String, key: String, model: String, models: List<String>, status: String, approval: Boolean,
+    onBase: (String) -> Unit, onKey: (String) -> Unit, onModel: (String) -> Unit,
+    onLoad: () -> Unit, onApproval: (Boolean) -> Unit, onClientId: (String) -> Unit, modifier: Modifier = Modifier
+) {
+    Column(modifier.padding(bottom = 12.dp)) {
+        Spacer(Modifier.height(4.dp))
         GlassPanel(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(T.cardPad)) {
                 Text("Provider", fontSize = T.label, fontWeight = FontWeight.SemiBold, color = T.acc3)
-                Text(
-                    "Base URL + API key OpenAI-compatible. Daftar model diambil otomatis.",
-                    fontSize = T.meta, color = T.text2, modifier = Modifier.padding(top = 3.dp, bottom = 12.dp)
-                )
+                Text("Base URL + API key OpenAI-compatible. Daftar model diambil otomatis.", fontSize = T.meta, color = T.text2, modifier = Modifier.padding(top = 3.dp, bottom = 12.dp))
                 Field("Base URL", base, "https://api.provider.com/v1", false, onBase)
                 Spacer(Modifier.height(10.dp))
                 Field("API key", key, "sk-…", true, onKey)
                 Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     PillBtn("Muat model", true, R.drawable.ic_ms_refresh) { onLoad() }
                     Spacer(Modifier.width(10.dp))
-                    Text(
-                        status.ifBlank { if (models.isEmpty()) "" else "${models.size} model" },
-                        fontSize = T.meta, color = T.text2, maxLines = 2
-                    )
+                    Text(status.ifBlank { if (models.isEmpty()) "" else "${models.size} model" }, fontSize = T.meta, color = T.text2, maxLines = 2)
                 }
                 models.chunked(2).forEach { pair ->
-                    Row(
-                        Modifier.fillMaxWidth().padding(top = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         pair.forEach { m ->
                             val on = m == model
                             Pressable(onClick = { onModel(m) }, radius = 14.dp, minSize = 48.dp, modifier = Modifier.weight(1f)) {
-                                Box(
-                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                                        .background(if (on) T.accentSoft else Brush.verticalGradient(listOf(T.hairlineSoft, T.hairlineSoft)))
-                                        .border(1.dp, if (on) T.acc3.copy(alpha = 0.6f) else T.hairlineSoft, RoundedCornerShape(14.dp))
-                                        .padding(horizontal = 11.dp, vertical = 12.dp)
-                                ) {
-                                    Text(
-                                        m, fontSize = T.meta, color = if (on) T.text else T.text2,
-                                        maxLines = 1, overflow = TextOverflow.Ellipsis
-                                    )
+                                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) T.accentSoft else Brush.verticalGradient(listOf(T.hairlineSoft, T.hairlineSoft))).border(1.dp, if (on) T.acc3.copy(alpha = 0.6f) else T.hairlineSoft, RoundedCornerShape(14.dp)).padding(horizontal = 11.dp, vertical = 12.dp)) {
+                                    Text(m, fontSize = T.meta, color = if (on) T.text else T.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
@@ -1744,7 +1811,6 @@ private fun SettingsScreen(
                 }
             }
         }
-
         Spacer(Modifier.height(12.dp))
         GlassPanel(Modifier.fillMaxWidth()) {
             Row(Modifier.padding(T.cardPad), verticalAlignment = Alignment.CenterVertically) {
@@ -1755,26 +1821,11 @@ private fun SettingsScreen(
                 PillBtn(if (approval) "aktif" else "mati", approval) { onApproval(!approval) }
             }
         }
-
-        Spacer(Modifier.height(12.dp))
-        AppearanceSection(appMode, chatTheme, onMode, onTheme)
-
-        Spacer(Modifier.height(12.dp))
-        GlassPanel(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(vertical = 4.dp)) {
-                RowAction(R.drawable.ic_ms_verified_user, "Izin agen ($permCount keputusan)") { onPerms() }
-            }
-        }
-
-
         Spacer(Modifier.height(12.dp))
         GlassPanel(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(T.cardPad)) {
                 Text("Konektor (OAuth)", fontSize = T.label, fontWeight = FontWeight.SemiBold, color = T.acc3)
-                Text(
-                    "Client ID provider untuk OAuth konektor (Gmail, GitHub, Slack, dll). Redirect URI: musesai://oauth-callback. Token tersimpan terenkripsi di HP.",
-                    fontSize = T.meta, color = T.text2, modifier = Modifier.padding(top = 3.dp, bottom = 10.dp)
-                )
+                Text("Client ID provider untuk OAuth konektor (Gmail, GitHub, Slack, dll). Redirect URI: musesai://oauth-callback. Token tersimpan terenkripsi di HP.", fontSize = T.meta, color = T.text2, modifier = Modifier.padding(top = 3.dp, bottom = 10.dp))
                 val ctxS = LocalContext.current
                 listOf("google" to "Google", "microsoft" to "Microsoft", "github" to "GitHub", "slack" to "Slack", "notion" to "Notion", "figma" to "Figma", "spotify" to "Spotify", "discord" to "Discord", "dropbox" to "Dropbox").forEach { (pid, label) ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1785,21 +1836,20 @@ private fun SettingsScreen(
                 }
             }
         }
-
-        Spacer(Modifier.height(12.dp))
-        GlassPanel(Modifier.fillMaxWidth(), glow = T.err.copy(alpha = 0.3f)) {
-            Pressable(onClick = onReset, radius = 22.dp, minSize = 48.dp) {
-                Row(Modifier.fillMaxWidth().padding(T.cardPad), verticalAlignment = Alignment.CenterVertically) {
-                    Image(
-                        painterResource(R.drawable.ic_ms_warning), null,
-                        colorFilter = ColorFilter.tint(T.err), modifier = Modifier.size(17.dp)
-                    )
-                    Spacer(Modifier.width(11.dp))
-                    Text("Mulai percakapan baru", fontSize = T.body, color = T.err)
-                }
-            }
-        }
     }
+}
+
+@Composable
+private fun appearancePane(appMode: Int, chatTheme: Int, onMode: (Int) -> Unit, onTheme: (Int) -> Unit, onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        SetHead("Penampilan", "Muse: AppAppearanceSettingsScreenKey", onBack)
+        SetScroll { AppearanceSection(appMode, chatTheme, onMode, onTheme) }
+    }
+}
+
+private fun sessionsCountVault(ctx: android.content.Context): Int {
+    val raw = ctx.getSharedPreferences("agen", 0).getString("chatSessions", "{}").orEmpty()
+    return runCatching { org.json.JSONObject(raw).length() }.getOrDefault(0)
 }
 
 @Composable
